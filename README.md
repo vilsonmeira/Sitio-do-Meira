@@ -29,3 +29,11 @@ No GitHub, entre em **Settings → Pages**, escolha **Deploy from a branch**, se
 - Salvamento automático no navegador e botão **Salvar agora**. O progresso fica no mesmo aparelho/navegador e não sincroniza entre dispositivos.
 
 > Esta atualização continua sendo um jogo 2D ilustrado. A versão 3D com câmera livre e animações completas fica para uma próxima etapa.
+
+
+## Agenda e novas melhorias
+- Agenda familiar de janeiro com a visita de Vilson (filho de Tranquilino) e Dalva (nora).
+- Tarefas para alimentar as galinhas e preparar a refeição da visita.
+- Carroça comprada por Tranquilino, ilustrada no terreiro.
+- Poço artesiano com bomba, representado no mapa e com tarefa de verificação para a época de seca.
+- Dados da preparação e equipamentos guardados no progresso local.
