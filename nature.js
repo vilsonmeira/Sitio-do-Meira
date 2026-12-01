@@ -1,7 +1,7 @@
 /* Natureza do Sítio do Meira: cachoeira central e aves voando ao iniciar a caça. */
 (()=> {
   const canvas=document.getElementById('game');
-  if(!canvas||!window.ctx)return;
+  if(!canvas)return;
   const ctx=window.ctx;
   let hunting=false, frame=0, scatterUntil=0;
   const birds=Array.from({length:9},(_,i)=>({x:160+i*73,y:70+(i%4)*20,s:0.7+(i%3)*.22,phase:i*.8}));
