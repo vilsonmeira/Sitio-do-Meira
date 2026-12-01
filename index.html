@@ -201,20 +201,7 @@ const saveGameOld=saveFarm;
 saveFarm=function(){saveQuietOld();updateEvo();say('Progresso e agenda salvos neste aparelho.');};document.getElementById('saveGame').onclick=saveFarm;
 loadFarm();refresh();draw();updateEvo();
 </script>
-<!-- Localização e ônibus diário do jogo -->
-<section class="agenda-card" id="locationCard" style="margin:0 12px 14px">
-<h2>📍 Como chegar ao Sítio do Meira</h2>
-<div class="agenda-item">Abra a localização compartilhada no Google Maps para ver o ponto do sítio e consultar a rota até lá. Use o mapa para escolher o trajeto conforme seu ponto de partida.</div>
-<div class="evo-actions"><a id="mapRoute" href="https://share.google/dPd1zCCMH0s3uDvVZ" target="_blank" rel="noopener" style="display:block;text-align:center;border:1px solid #72965a;border-radius:9px;background:#2b6040;color:white;padding:10px;font-weight:700;text-decoration:none">🗺️ Abrir localização e rota</a></div>
-<div class="agenda-item"><strong>🚌 Ônibus rural no jogo</strong><br>O ônibus passa pela estrada do sítio todos os dias às <strong>08:00 da manhã (horário do jogo)</strong>, no mesmo horário. A linha e o horário de ônibus real ainda precisam ser confirmados pelo endereço completo.</div>
-</section>
-<script>
-// Ônibus que percorre a estrada diariamente às 08:00 no relógio do jogo.
-const busDrawPrevious=draw;
-draw=function(){busDrawPrevious();const minuteOfDay=gameMinutes%(24*60);if(minuteOfDay>=480&&minuteOfDay<495){const progress=(minuteOfDay-480)/15,bx=25+progress*900,by=355;ctx.save();rounded(bx-34,by-22,68,34,7,'#e6c33e','#5b4a17');rounded(bx-25,by-16,17,12,2,'#9bd5e8','#4b6871');rounded(bx-4,by-16,17,12,2,'#9bd5e8','#4b6871');ctx.fillStyle='#252525';ctx.beginPath();ctx.arc(bx-20,by+14,7,0,Math.PI*2);ctx.arc(bx+20,by+14,7,0,Math.PI*2);ctx.fill();text('ÔNIBUS',bx,by+3,9,'#2b2715');ctx.restore();}};
-const updateEvoBusOld=updateEvo;
-updateEvo=function(){updateEvoBusOld();draw();};
-</script>
+
 
 <script>
 // Interação com os personagens: tocar em Tranquilino ou Dona Elisia recolhe/mostra a lista de tarefas.
@@ -316,6 +303,41 @@ updateKitchen();
   // Espera a movimentação e a conclusão visual da tarefa antes de ampliar o cenário.
   closeTimer=setTimeout(()=>{draw();showScene(task);},360);
  };
+})();
+</script>
+<script>
+// Estrada rural com trânsito contínuo: carros e ônibus cruzam o mapa do sítio.
+(()=>{
+ const previousDraw=draw;
+ const trafficStart=Date.now();
+ function paintRoad(){
+  // Estrada de mão dupla, acostamento e sinalização.
+  ctx.save();
+  ctx.fillStyle='#8a9b64';ctx.fillRect(0,326,960,70);
+  ctx.fillStyle='#555b57';ctx.fillRect(0,334,960,54);
+  ctx.fillStyle='#3f4542';ctx.fillRect(0,339,960,44);
+  ctx.fillStyle='#c9c5a4';ctx.fillRect(0,333,960,3);ctx.fillRect(0,384,960,3);
+  const dash=(Date.now()-trafficStart)/35%90;
+  ctx.strokeStyle='#f6e8a6';ctx.lineWidth=3;ctx.setLineDash([34,24]);ctx.lineDashOffset=-dash;
+  ctx.beginPath();ctx.moveTo(0,361);ctx.lineTo(960,361);ctx.stroke();ctx.setLineDash([]);
+  text('ESTRADA RURAL',480,329,11,'#fff7d6');
+  const t=(Date.now()-trafficStart)/1000;
+  // Carros em sentidos opostos, com espaçamento fixo e movimento contínuo.
+  const vehicles=[
+   {emoji:'🚙',x:(t*92+90)%1120-80,y:350,dir:1,size:27},
+   {emoji:'🚗',x:1040-(t*118+210)%1120,y:375,dir:-1,size:25},
+   {emoji:'🚕',x:(t*72+650)%1120-80,y:350,dir:1,size:25},
+   {emoji:'🚌',x:1040-(t*58+720)%1120,y:375,dir:-1,size:39}
+  ];
+  vehicles.forEach(v=>{
+   ctx.save();ctx.translate(v.x,v.y);if(v.dir<0)ctx.scale(-1,1);
+   text(v.emoji,0,8,v.size,'#fff');ctx.restore();
+  });
+  ctx.restore();
+ }
+ draw=function(){previousDraw();paintRoad();};
+ // Anima os veículos sem depender de cliques ou do relógio acelerado do jogo.
+ setInterval(()=>{if(!document.hidden)draw();},70);
 })();
 </script>
 </body></html>
