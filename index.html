@@ -712,9 +712,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   batata:{name:'Batata',emoji:'🥔',price:2.5},melancia:{name:'Melancia',emoji:'🍉',price:6}
  };
  const DURATION=30000;
- let chosen='milho',harvested=0,plots=Array.from({length:6},()=>({type:null,plantedAt:0,ready:false}));
- try{const saved=JSON.parse(localStorage.getItem('sitioMeiraCropsV1')||'null');if(saved){chosen=saved.chosen||chosen;harvested=saved.harvested||0;plots=saved.plots||plots;}}catch(e){}
- function save(){try{localStorage.setItem('sitioMeiraCropsV1',JSON.stringify({chosen,harvested,plots}));}catch(e){}}
+ let chosen='milho',harvested=0,inventory=[],plots=Array.from({length:6},()=>({type:null,plantedAt:0,ready:false}));
+ try{const saved=JSON.parse(localStorage.getItem('sitioMeiraCropsV1')||'null');if(saved){chosen=saved.chosen||chosen;harvested=saved.harvested??0;inventory=saved.inventory||Array(harvested).fill('milho');plots=saved.plots||plots;}}catch(e){}
+ function save(){try{localStorage.setItem('sitioMeiraCropsV1',JSON.stringify({chosen,harvested,inventory,plots}));}catch(e){}}
  function fmt(v){return 'R$ '+v.toFixed(2).replace('.',',')}
  function drawPlots(){
   $('cropPlots').innerHTML=plots.map((p,i)=>{
@@ -740,23 +740,23 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  function harvest(i){
   const p=plots[i];if(!p.type)return;
   if(Date.now()-p.plantedAt<DURATION&&!p.ready){say('Ainda está crescendo. Aguarde mais '+Math.ceil((DURATION-(Date.now()-p.plantedAt))/1000)+' segundos.');return;}
-  harvested++;crop++;const t=types[p.type];plots[i]={type:null,plantedAt:0,ready:false};
+  harvested++;inventory.push(p.type);crop++;const t=types[p.type];plots[i]={type:null,plantedAt:0,ready:false};
   say('Colheu 1 '+t.name+'! Agora você pode vender uma unidade ou plantar outra cultura.');
   save();drawPlots();draw();
  }
  function sellOne(){
   if(harvested<=0){say('Não há colheita no estoque. Plante, espere 30 segundos e colha uma unidade.');return;}
   // Venda FIFO pelo preço do tipo da cultura colhida; estoque legado é vendido como milho.
-  const price=2;harvested--;crop=Math.max(0,crop-1);cash+=price;
+  const type=inventory.shift()||'milho',price=types[type].price;harvested--;crop=Math.max(0,crop-1);cash+=price;
   updateEvo();saveFarmQuiet();save();drawPlots();say('Vendeu 1 unidade da colheita por '+fmt(price)+'.');
  }
  function sellAll(){
   if(harvested<=0){say('O estoque está vazio.');return;}
-  const total=harvested*2;cash+=total;crop=Math.max(0,crop-harvested);const amount=harvested;harvested=0;
+  const total=inventory.reduce((sum,type)=>sum+types[type].price,0);cash+=total;crop=Math.max(0,crop-harvested);const amount=harvested;harvested=0;inventory=[];
   updateEvo();saveFarmQuiet();save();drawPlots();say('Vendeu '+amount+' unidades de colheita por '+fmt(total)+'.');
  }
  $('cropTypeSelect').value=chosen;$('cropTypeSelect').onchange=e=>{chosen=e.target.value;save();drawPlots();};
- $('sellOneCrop').onclick=sellOne;$('sellAllCrop').onclick=sellAll;
+ $('sellOneCrop').onclick=sellOne;$('sellAllCrop').onclick=sellAll;document.getElementById('sellCrop').onclick=sellOne;
  const oldDraw=draw;draw=function(){oldDraw();if(inside)return;ctx.save();plots.forEach((p,i)=>{if(!p.type)return;const x=635+(i%3)*82,y=145+Math.floor(i/3)*70;const t=types[p.type],ready=p.ready||Date.now()-p.plantedAt>=DURATION;ctx.font='26px system-ui';ctx.textAlign='center';ctx.fillText(ready?t.emoji:'🌱',x,y);ctx.font='bold 10px system-ui';ctx.fillStyle='#fff';ctx.fillText(ready?'COLHER':Math.ceil(Math.max(0,DURATION-(Date.now()-p.plantedAt))/1000)+'s',x,y+17)});ctx.restore();};
  setInterval(()=>{let changed=false;plots.forEach(p=>{if(p.type&&!p.ready&&Date.now()-p.plantedAt>=DURATION){p.ready=true;changed=true}});if(changed){save();drawPlots();draw()}else drawPlots();},500);
  drawPlots();
