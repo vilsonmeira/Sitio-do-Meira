@@ -585,7 +585,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
     return null;
   };
   // The existing simple crop meshes are hidden under a more detailed field.
-  upgradedCropField();
+  upgradedCropField();if(window.__sitioUpdateCrop3D)window.__sitioUpdateCrop3D();
   // Extra roof surfaces for the house, guest rooms, barn and chicken coop.
   // Their old roof prisms remain as decorative structure; these new tile roofs sit above them.
   improvedRoof(scene,-20,-13,17,12,6,mat('#a84f37'));
@@ -644,7 +644,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  window.addEventListener('resize',()=>{if(active)resize()});
  canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
  canvas.addEventListener('pointermove',e=>{if(!drag||window.__sitioFirstPerson)return;angle-=(e.clientX-lastX)*.006;elevation=Math.max(.18,Math.min(1.25,elevation+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY;setCamera()});
- canvas.addEventListener('pointerup',e=>{drag=false;if(window.__sitioFirstPerson)return;const rect=canvas.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(pickables,true);if(hits.length){let o=hits[0].object;while(o&&!o.userData.label)o=o.parent;toast.textContent=o?.userData.label||'Você está explorando o Sítio do Meira.'}});
+ canvas.addEventListener('pointerup',e=>{drag=false;if(window.__sitioFirstPerson)return;const rect=canvas.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(pickables,true);if(hits.length){let o=hits[0].object;while(o&&!o.userData.label&&!Number.isInteger(o.userData.cropPlotIndex))o=o.parent;if(o&&Number.isInteger(o.userData.cropPlotIndex)&&window.__sitioHarvestPlot3D){window.__sitioHarvestPlot3D(o.userData.cropPlotIndex);return;}toast.textContent=o?.userData.label||'Você está explorando o Sítio do Meira.'}});
  canvas.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(34,Math.min(115,distance+e.deltaY*.045));setCamera()},{passive:false});
  canvas.addEventListener('contextmenu',e=>e.preventDefault());
 })();
@@ -716,6 +716,41 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  try{const saved=JSON.parse(localStorage.getItem('sitioMeiraCropsV1')||'null');if(saved){chosen=saved.chosen||chosen;harvested=saved.harvested??0;inventory=saved.inventory||Array(harvested).fill('milho');plots=saved.plots||plots;}}catch(e){}
  function save(){try{localStorage.setItem('sitioMeiraCropsV1',JSON.stringify({chosen,harvested,inventory,plots}));}catch(e){}}
  function fmt(v){return 'R$ '+v.toFixed(2).replace('.',',')}
+
+ // Canteiros 3D com estágios de crescimento e frutos clicáveis.
+ let crop3DRoot=null,crop3DStages=[];
+ const crop3DColors={milho:'#d8b34a',tomate:'#d84b38',abobora:'#e58c2e',cenoura:'#e8792c',morango:'#d93655',alface:'#65a94d',batata:'#b18a58',melancia:'#398c4c'};
+ function buildCrop3DPlot(i){
+  const p=plots[i],T=THREE,root=new T.Group(),col=i%3,row=Math.floor(i/3);
+  root.position.set(34+col*7,0,-8+row*6);root.userData.cropPlotIndex=i;
+  const soil=new T.Mesh(new T.BoxGeometry(5.4,.22,4.1),new T.MeshStandardMaterial({color:'#79543a',roughness:1}));soil.position.y=.06;soil.receiveShadow=true;root.add(soil);
+  for(let n=0;n<3;n++){const furrow=new T.Mesh(new T.BoxGeometry(.12,.025,3.5),new T.MeshStandardMaterial({color:'#a98255'}));furrow.position.set(-1.7+n*1.7,.19,0);root.add(furrow);}
+  if(p.type){
+   const elapsed=Math.max(0,Date.now()-p.plantedAt),progress=Math.min(1,elapsed/DURATION),stage=p.ready?4:Math.min(4,Math.floor(progress*5));
+   const height=[.18,.42,.8,1.25,1.65][stage],green=new T.MeshStandardMaterial({color:stage===0?'#9dba55':'#438b3d',roughness:.85}),fruitMat=new T.MeshStandardMaterial({color:crop3DColors[p.type]||'#d8b34a',roughness:.55});
+   for(let n=0;n<3;n++){
+    const x=-1.55+n*1.55,stem=new T.Mesh(new T.CylinderGeometry(.055,.09,height,7),green);stem.position.set(x,.2+height/2,0);stem.castShadow=true;root.add(stem);
+    if(stage>=1)for(let side of [-1,1]){const leaf=new T.Mesh(new T.SphereGeometry(.3+stage*.07,8,6),green);leaf.scale.set(1,.35,1.8);leaf.position.set(x+side*.27,.35+height*.48,side*.12);leaf.rotation.z=side*.35;leaf.castShadow=true;root.add(leaf);}
+    if(stage>=3){for(let f=0;f<(stage===4?3:1);f++){const fruit=new T.Mesh(new T.SphereGeometry(p.type==='abobora'?.34:p.type==='melancia'?.38:.24,12,10),fruitMat);fruit.scale.set(p.type==='milho'?.65:1,p.type==='milho'?1.5:1,p.type==='melancia'?1.3:1);fruit.position.set(x+(f-1)*.23,.45+height*.65+(f%2)*.18,.35);fruit.castShadow=true;root.add(fruit);}}
+   }
+   root.userData.label=stage===4?'🌟 '+types[p.type].name+' pronto para colher':'🌱 '+types[p.type].name+' crescendo';
+  }else root.userData.label='Canteiro vazio — plante uma semente no painel de plantação';
+  root.traverse(o=>{if(o.isMesh)o.userData.cropPlotIndex=i;});crop3DRoot.add(root);pickables.push(root);
+ }
+ window.__sitioUpdateCrop3D=function(){
+  if(typeof scene==='undefined'||!scene||typeof THREE==='undefined')return;
+  if(!crop3DRoot){crop3DRoot=new THREE.Group();crop3DRoot.name='Canteiros de cultivo interativos';scene.add(crop3DRoot);}
+  for(const p of crop3DRoot.children.slice())crop3DRoot.remove(p);
+  pickables=pickables.filter(o=>!o.userData||!Number.isInteger(o.userData.cropPlotIndex));
+  for(let i=0;i<plots.length;i++)buildCrop3DPlot(i);
+ };
+ window.__sitioHarvestPlot3D=function(i){
+  const p=plots[i];if(!p)return;
+  if(!p.type){say('Canteiro '+(i+1)+' vazio. Escolha uma semente no painel e plante.');return;}
+  if(Date.now()-p.plantedAt<DURATION&&!p.ready){say('🌱 '+types[p.type].name+' ainda está crescendo. Aguarde mais '+Math.ceil((DURATION-(Date.now()-p.plantedAt))/1000)+' segundos.');return;}
+  harvest(i);
+ };
+
  function drawPlots(){
   $('cropPlots').innerHTML=plots.map((p,i)=>{
    if(!p.type)return '<div style="background:#0e2c20;border-radius:8px;padding:8px"><b>🌿 Canteiro '+(i+1)+'</b><div style="font-size:11px;margin:5px 0;color:#b9d3ae">Vazio</div><button data-plant="'+i+'" style="width:100%;padding:8px;border:0;border-radius:7px;background:#2b6040;color:white;font-weight:700">🌱 Plantar '+types[chosen].emoji+'</button></div>';
@@ -735,14 +770,14 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   if(plots[i].type){say('Esse canteiro já está ocupado. Colha quando estiver pronto.');return;}
   plots[i]={type:chosen,plantedAt:Date.now(),ready:false};
   say('Você plantou '+types[chosen].name+' no canteiro '+(i+1)+'. Crescerá em 30 segundos.');
-  save();drawPlots();draw();
+  save();drawPlots();draw();if(window.__sitioUpdateCrop3D)window.__sitioUpdateCrop3D();
  }
  function harvest(i){
   const p=plots[i];if(!p.type)return;
   if(Date.now()-p.plantedAt<DURATION&&!p.ready){say('Ainda está crescendo. Aguarde mais '+Math.ceil((DURATION-(Date.now()-p.plantedAt))/1000)+' segundos.');return;}
   harvested++;inventory.push(p.type);crop++;const t=types[p.type];plots[i]={type:null,plantedAt:0,ready:false};
   say('Colheu 1 '+t.name+'! Agora você pode vender uma unidade ou plantar outra cultura.');
-  save();drawPlots();draw();
+  save();drawPlots();draw();if(window.__sitioUpdateCrop3D)window.__sitioUpdateCrop3D();
  }
  function sellOne(){
   if(harvested<=0){say('Não há colheita no estoque. Plante, espere 30 segundos e colha uma unidade.');return;}
@@ -758,8 +793,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  $('cropTypeSelect').value=chosen;$('cropTypeSelect').onchange=e=>{chosen=e.target.value;save();drawPlots();};
  $('sellOneCrop').onclick=sellOne;$('sellAllCrop').onclick=sellAll;document.getElementById('sellCrop').onclick=sellOne;
  const oldDraw=draw;draw=function(){oldDraw();if(inside)return;ctx.save();plots.forEach((p,i)=>{if(!p.type)return;const x=635+(i%3)*82,y=145+Math.floor(i/3)*70;const t=types[p.type],ready=p.ready||Date.now()-p.plantedAt>=DURATION;ctx.font='26px system-ui';ctx.textAlign='center';ctx.fillText(ready?t.emoji:'🌱',x,y);ctx.font='bold 10px system-ui';ctx.fillStyle='#fff';ctx.fillText(ready?'COLHER':Math.ceil(Math.max(0,DURATION-(Date.now()-p.plantedAt))/1000)+'s',x,y+17)});ctx.restore();};
- setInterval(()=>{let changed=false;plots.forEach(p=>{if(p.type&&!p.ready&&Date.now()-p.plantedAt>=DURATION){p.ready=true;changed=true}});if(changed){save();drawPlots();draw()}else drawPlots();},500);
+ setInterval(()=>{let changed=false,stageChanged=false;plots.forEach((p,i)=>{if(p.type&&!p.ready&&Date.now()-p.plantedAt>=DURATION){p.ready=true;changed=true}const elapsed=p.type?Math.max(0,Date.now()-p.plantedAt):0;const stage=p.type?(p.ready?4:Math.min(4,Math.floor(Math.min(1,elapsed/DURATION)*5))):-1;if(crop3DStages[i]!==stage){crop3DStages[i]=stage;stageChanged=true}});if(changed){save();drawPlots();draw()}else drawPlots();if(stageChanged&&window.__sitioUpdateCrop3D)window.__sitioUpdateCrop3D();},500);
  drawPlots();
+ if(window.__sitioUpdateCrop3D)window.__sitioUpdateCrop3D();
  // Sons de animais sintetizados localmente: não precisa baixar áudio.
  let lastSound=0;
  function animalSound(label){
@@ -805,7 +841,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   if(!first||!camera||!raycaster)return;
   raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
   const hits=raycaster.intersectObjects(pickables,true);
-  if(hits.length){let o=hits[0].object;while(o&&!o.userData.label)o=o.parent;const msg=o?.userData.label||'Você está observando o sítio de perto.';document.getElementById('toast').textContent='Você chegou perto: '+msg;}else document.getElementById('toast').textContent='Você está caminhando pelo Sítio do Meira.';
+  if(hits.length){let o=hits[0].object;while(o&&!o.userData.label&&!Number.isInteger(o.userData.cropPlotIndex))o=o.parent;if(o&&Number.isInteger(o.userData.cropPlotIndex)&&window.__sitioHarvestPlot3D){window.__sitioHarvestPlot3D(o.userData.cropPlotIndex);return;}const msg=o?.userData.label||'Você está observando o sítio de perto.';document.getElementById('toast').textContent='Você chegou perto: '+msg;}else document.getElementById('toast').textContent='Você está caminhando pelo Sítio do Meira.';
  });
  const oldAnimate=animate;
  animate=function(){if(!active)return;raf=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);for(const v of moving){v.g.position.x+=v.dir*v.speed*dt;if(v.g.position.x>90)v.g.position.x=-90;if(v.g.position.x< -90)v.g.position.x=90}
