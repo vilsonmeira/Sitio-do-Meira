@@ -658,7 +658,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  btn.addEventListener('click',()=>setMode(!first));
  function start(d,e){e.preventDefault();keys[d]=true;try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}}
  function end(d,e){e.preventDefault();keys[d]=false}
- controls.querySelectorAll('[data-dir]').forEach(b=>{const d=b.dataset.dir;b.addEventListener('pointerdown',e=>start(d,e));b.addEventListener('pointerup',e=>end(d,e));b.addEventListener('pointercancel',e=>end(d,e));b.addEventListener('lostpointercapture',()=>keys[d]=false)});
+ controls.querySelectorAll('[data-dir]').forEach(b=>{const raw=b.dataset.dir,d=raw==='up'?'forward':raw==='down'?'back':raw;b.addEventListener('pointerdown',e=>start(d,e));b.addEventListener('pointerup',e=>end(d,e));b.addEventListener('pointercancel',e=>end(d,e));b.addEventListener('lostpointercapture',()=>keys[d]=false)});
  window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','arrowup'].includes(k))keys.forward=true;if(['s','arrowdown'].includes(k))keys.back=true;if(['a','arrowleft'].includes(k))keys.left=true;if(['d','arrowright'].includes(k))keys.right=true});
  window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(['w','arrowup'].includes(k))keys.forward=false;if(['s','arrowdown'].includes(k))keys.back=false;if(['a','arrowleft'].includes(k))keys.left=false;if(['d','arrowright'].includes(k))keys.right=false});
  canvas.addEventListener('pointerdown',e=>{if(first){lookDrag=true;lastX=e.clientX;lastY=e.clientY}});
