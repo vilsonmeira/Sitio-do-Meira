@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Sítio do Meira — Jogo de Tarefas</title>
+<style>
+:root{color-scheme:dark;--green:#174d32;--lime:#a9d96b;--cream:#fff3d2;--panel:#173c2c}
+*{box-sizing:border-box}body{margin:0;background:#102b20;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px;background:#0b2118;border-bottom:2px solid #6e9c4b}
+h1{font-size:clamp(18px,3vw,27px);margin:0;color:#e9f6d3}header small{display:block;color:#b7d0aa;font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px;padding:12px;max-width:1500px;margin:auto}
+#gameWrap{position:relative;border:3px solid #71964e;border-radius:14px;overflow:hidden;background:#80b96b;min-height:350px}
+canvas{display:block;width:100%;height:auto;touch-action:manipulation}
+#tip{position:absolute;left:10px;top:10px;padding:7px 10px;background:#102b20d9;border-radius:8px;font-size:12px;pointer-events:none}
+#toast{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:#102b20eF;border:1px solid #c7e69b;padding:9px 13px;border-radius:10px;font-weight:700;font-size:13px;max-width:90%;text-align:center}
+aside{display:flex;flex-direction:column;gap:10px}
+.panel{background:var(--panel);border:1px solid #456b4c;border-radius:12px;padding:12px}
+.panel h2{font-size:16px;margin:0 0 9px;color:#e7f2c9}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}.stat{background:#0e2c20;padding:8px;border-radius:8px;font-size:12px}.stat b{display:block;font-size:18px;color:#c6ed8d}
+#tasks{display:flex;flex-direction:column;gap:6px}.task{border:0;border-radius:8px;padding:9px;text-align:left;background:#dcebc7;color:#1c3b25;font-weight:700;font-size:12px;cursor:pointer}.task.done{background:#5d8c4c;color:white;text-decoration:line-through}.task:active{transform:scale(.98)}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:7px}.controls button,.modebtn{border:1px solid #72965a;border-radius:9px;background:#2b6040;color:white;padding:10px;font-weight:700;cursor:pointer}.controls button:hover,.modebtn:hover{background:#417c4f}
+footer{padding:0 12px 16px;text-align:center;color:#a7c6a2;font-size:12px}
+@media(max-width:850px){main{grid-template-columns:1fr;padding:8px}aside{display:grid;grid-template-columns:1fr 1fr}.panel.tasksPanel{grid-column:1/-1}#gameWrap{min-height:0}header{padding:10px}}
+@media(max-width:500px){aside{grid-template-columns:1fr}.panel.tasksPanel{grid-column:auto}.stats{grid-template-columns:repeat(3,1fr)}}
+</style></head>
+<body>
+<header><div><h1>🌿 Sítio do Meira</h1><small>Tranquilino e Dona Elisia • rotina da fazenda</small></div><button class="modebtn" id="houseBtn">🏡 Entrar na casa</button></header>
+<main>
+<section id="gameWrap"><canvas id="game" width="960" height="620" aria-label="Mapa interativo do Sítio do Meira"></canvas><div id="tip">Toque em um local para caminhar e realizar tarefas</div><div id="toast">Bem-vindo ao Sítio do Meira! Comece pelas tarefas.</div></section>
+<aside>
+<section class="panel"><h2>📋 Produção do dia</h2><div class="stats">
+<div class="stat">🥚 Ovos<b id="eggs">0</b></div><div class="stat">🥛 Leite<b id="milk">0 L</b></div><div class="stat">🌱 Colheita<b id="crop">0</b></div><div class="stat">💧 Água<b id="water">10000 L</b></div><div class="stat">🐾 Animais<b>7 tipos</b></div><div class="stat">🌾 Terra<b>10 ha</b></div></div></section>
+<section class="panel tasksPanel"><h2>✅ Tarefas de Tranquilino e Elisia</h2><div id="tasks"></div></section>
+<section class="panel"><h2>🎮 Controles</h2><div class="controls"><button id="walk">🚶 Caminhar</button><button id="feed">🌽 Alimentar</button><button id="waterBtn">💦 Irrigar</button><button id="collect">🧺 Coletar</button></div><small style="display:block;margin-top:8px;color:#b9d3ae">No computador: use as setas ou WASD. No celular: toque no mapa ou em uma tarefa.</small></section>
+</aside></main>
+<footer>Jogo educativo de fazenda • mapa ilustrado • progresso salvo apenas durante esta sessão</footer>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),toast=document.getElementById('toast');
+let eggs=0,milk=0,crop=0,water=10000,inside=false,done=new Set(),player={x:475,y:380},target=null,walkMode=false;
+const tasks=[
+{id:'eggs',name:'Recolher ovos no galinheiro',x:190,y:210,who:'Elisia',icon:'🥚',msg:'Dona Elisia recolheu os ovos fresquinhos.',run:()=>eggs+=6},
+{id:'milk',name:'Ordenhar a vaca no curral',x:360,y:180,who:'Tranquilino',icon:'🥛',msg:'Tranquilino ordenhou a vaca: +8 litros.',run:()=>milk+=8},
+{id:'pigs',name:'Alimentar os porcos',x:535,y:190,who:'Tranquilino',icon:'🐖',msg:'Os porquinhos receberam ração.',run:()=>{}},
+{id:'chickens',name:'Dar água às galinhas',x:205,y:260,who:'Elisia',icon:'🐔',msg:'As galinhas estão com água limpa.',run:()=>{}},
+{id:'plant',name:'Plantar milho e verduras',x:680,y:190,who:'Tranquilino',icon:'🌽',msg:'Plantio concluído! +12 unidades de produção.',run:()=>crop+=12},
+{id:'irrigate',name:'Irrigar a plantação',x:735,y:270,who:'Tranquilino',icon:'💧',msg:'Irrigação feita com água do reservatório.',run:()=>{water=Math.max(0,water-800);}},
+{id:'dogcat',name:'Cuidar do cachorro e do gato',x:420,y:435,who:'Elisia',icon:'🐶',msg:'Rex e Mimi receberam carinho e alimento.',run:()=>{}},
+{id:'house',name:'Arrumar cozinha e sala',x:500,y:470,who:'Elisia',icon:'🧹',msg:'Casa organizada: sala e cozinha limpas.',run:()=>{}},
+{id:'guest',name:'Preparar os quartos de hóspedes',x:560,y:470,who:'Elisia',icon:'🛏️',msg:'Os dois quartos de hóspedes estão prontos.',run:()=>{}},
+{id:'truck',name:'Conferir caminhão e tanque de água',x:100,y:470,who:'Tranquilino',icon:'🚛',msg:'Caminhão estacionado. Tanque: 10.000 litros de capacidade.',run:()=>{}}
+];
+function rounded(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.stroke()}}
+function text(t,x,y,size=16,color='#fff',align='center'){ctx.font='bold '+size+'px system-ui';ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(t,x,y)}
+function grass(){ctx.fillStyle='#82b96b';ctx.fillRect(0,0,960,620);for(let i=0;i<130;i++){let x=(i*97)%960,y=(i*137)%620;ctx.strokeStyle='#6ca65c';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+4,y-7);ctx.stroke()}
+ctx.fillStyle='#b6a078';ctx.fillRect(0,320,960,70);ctx.fillRect(70,280,55,340);ctx.fillRect(445,280,70,340);ctx.fillRect(0,530,960,48)}
+function building(x,y,w,h,label,color='#c98f59'){rounded(x,y,w,h,8,color,'#67472e');ctx.fillStyle='#704a31';ctx.beginPath();ctx.moveTo(x-10,y+5);ctx.lineTo(x+w/2,y-35);ctx.lineTo(x+w+10,y+5);ctx.closePath();ctx.fill();text(label,x+w/2,y+h/2+8,15,'#fff7dc')}
+function fence(x,y,w,h){ctx.strokeStyle='#e9d6a2';ctx.lineWidth=5;ctx.strokeRect(x,y,w,h);for(let a=x;a<=x+w;a+=28){ctx.beginPath();ctx.moveTo(a,y-5);ctx.lineTo(a,y+h+5);ctx.stroke()}}
+function animal(e,x,y,s=27){text(e,x,y,s)}
+function draw(){grass();
+ // hectares fields
+ rounded(605,85,300,250,10,'#67994d','#47743b');for(let i=0;i<6;i++){ctx.strokeStyle='#a2c56c';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(620,115+i*32);ctx.lineTo(880,115+i*32);ctx.stroke()}text('PLANTAÇÃO • 10 ha',750,105,17);
+ // irrigation pipes
+ ctx.strokeStyle='#4eafd0';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(690,120);ctx.lineTo(690,310);ctx.lineTo(870,310);ctx.stroke();for(let i=0;i<6;i++){ctx.beginPath();ctx.moveTo(700+i*30,290);ctx.lineTo(700+i*30,315);ctx.stroke()}
+ // coops and animal paddocks
+ building(130,145,125,95,'GALINHEIRO','#d49b57');fence(125,235,140,90);animal('🐔',155,275,24);animal('🐔',205,300,24);animal('🥚',230,260,22);
+ building(310,120,130,100,'CURRAL','#bd8751');fence(300,220,170,100);animal('🐄',350,265,36);animal('🐄',415,275,30);
+ building(500,135,100,85,'CHIQUEIRO','#b77e53');fence(490,220,125,100);animal('🐖',520,270,28);animal('🐖',570,285,27);
+ // house & veranda
+ building(360,400,250,135,'CASA DO SÍTIO','#d9b17b');ctx.strokeStyle='#ead4a4';ctx.lineWidth=12;ctx.strokeRect(348,388,274,158);text('VARANDA AO REDOR',485,565,13,'#fff4ce');
+ // truck and tank
+ rounded(35,425,125,62,9,'#c94d3f','#7c2d28');rounded(45,438,48,27,4,'#9ed7e9','#3d6d76');ctx.fillStyle='#292d2d';ctx.beginPath();ctx.arc(60,490,14,0,7);ctx.arc(135,490,14,0,7);ctx.fill();text('CAMINHÃO',95,415,12);
+ rounded(175,425,70,82,10,'#6b9bb2','#315e70');text('10.000 L',210,465,13);text('TANQUE',210,485,12);
+ // gate and entrance
+ ctx.fillStyle='#6b4c2d';ctx.fillRect(45,565,145,12);ctx.fillRect(45,545,10,42);ctx.fillRect(180,545,10,42);text('PORTEIRA DE ENTRADA',115,535,12);
+ // pets
+ animal('🐕',330,510,30);animal('🐈',625,515,26);
+ // rooms hints
+ if(inside){rounded(645,370,290,220,12,'#f2e1bc','#986e45');text('PLANTA DA CASA',790,395,18,'#5b432d');ctx.strokeStyle='#8e6a43';ctx.lineWidth=5;ctx.strokeRect(665,410,250,155);ctx.beginPath();ctx.moveTo(790,410);ctx.lineTo(790,565);ctx.moveTo(665,490);ctx.lineTo(915,490);ctx.moveTo(840,490);ctx.lineTo(840,565);ctx.stroke();text('SALA',725,455,16,'#4b3828');text('COZINHA',860,455,14,'#4b3828');text('QUARTO',725,530,14,'#4b3828');text('HÓSPEDE 1',815,530,11,'#4b3828');text('HÓSPEDE 2',875,550,11,'#4b3828');text('BANHEIRO',875,515,11,'#4b3828')}
+ // characters
+ animal('👨‍🌾',player.x,player.y-18,34);text('Tranquilino',player.x,player.y+10,11,'#fff');
+ animal('👩‍🌾',470,440,32);text('Dona Elisia',470,460,11,'#fff');
+ // target marker
+ if(target){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(target.x,target.y,18,0,Math.PI*2);ctx.stroke()}
+ // compass
+ text('SÍTIO DO MEIRA',480,30,22,'#f8ffdc');
+}
+function refresh(){document.getElementById('eggs').textContent=eggs;document.getElementById('milk').textContent=milk+' L';document.getElementById('crop').textContent=crop;document.getElementById('water').textContent=water+' L';document.getElementById('tasks').innerHTML=tasks.map(t=>'<button class="task '+(done.has(t.id)?'done':'')+'" data-task="'+t.id+'">'+(done.has(t.id)?'✔ ':'')+t.icon+' '+t.name+' <span style="float:right">›</span></button>').join('');document.querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>startTask(b.dataset.task))}
+function say(s){toast.textContent=s;toast.style.opacity=1}
+function startTask(id){let t=tasks.find(x=>x.id===id);if(!t)return;if(done.has(id)){say('Tarefa já concluída. Muito bem!');return}target={x:t.x,y:t.y};player.x=t.x;player.y=t.y+35;setTimeout(()=>{t.run();done.add(id);refresh();say(t.msg+' ('+t.who+')');target=null;draw()},300);draw()}
+canvas.addEventListener('click',e=>{let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;player.x=x;player.y=y;let nearest=tasks.filter(t=>Math.hypot(t.x-x,t.y-y)<75&&!done.has(t.id)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];if(nearest)startTask(nearest.id);else{say('Tranquilino caminhou pelo sítio. Escolha uma tarefa no painel.');draw()}});
+document.getElementById('houseBtn').onclick=()=>{inside=!inside;document.getElementById('houseBtn').textContent=inside?'🌳 Voltar ao sítio':'🏡 Entrar na casa';say(inside?'Você entrou na casa: sala, cozinha, quarto, 2 quartos de hóspedes e banheiro.':'Você voltou para o terreiro.');draw()};
+document.getElementById('walk').onclick=()=>{walkMode=!walkMode;say(walkMode?'Modo caminhar: toque no mapa para andar.':'Modo tarefa ativado.');};
+document.getElementById('feed').onclick=()=>{startTask('pigs');};document.getElementById('waterBtn').onclick=()=>startTask('irrigate');document.getElementById('collect').onclick=()=>{if(!done.has('eggs'))startTask('eggs');else if(!done.has('milk'))startTask('milk');else say('Você já coletou ovos e leite hoje!')};
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase(),d=12;if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(k)){e.preventDefault();if(k==='arrowup'||k==='w')player.y-=d;if(k==='arrowdown'||k==='s')player.y+=d;if(k==='arrowleft'||k==='a')player.x-=d;if(k==='arrowright'||k==='d')player.x+=d;player.x=Math.max(20,Math.min(940,player.x));player.y=Math.max(40,Math.min(590,player.y));draw()}});
+refresh();draw();
+</script></body></html>
