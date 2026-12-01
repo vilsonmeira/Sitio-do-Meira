@@ -30,7 +30,7 @@ footer{padding:0 12px 16px;text-align:center;color:#a7c6a2;font-size:12px}
 .evo-actions button{border:1px solid #72965a;border-radius:9px;background:#2b6040;color:white;padding:9px;font-weight:700;cursor:pointer}
 .evo-note{font-size:11px;color:#b9d3ae;margin-top:8px}
 @media(max-width:850px){.evo-card{grid-column:1/-1}}
-</style></head>
+</style><style>.agenda-card{background:#173c2c;border:1px solid #456b4c;border-radius:12px;padding:12px;color:#fff}.agenda-card h2{font-size:16px;margin:0 0 8px;color:#e7f2c9}.agenda-item{background:#0e2c20;border-radius:8px;padding:9px;margin:6px 0;font-size:12px;line-height:1.5}.agenda-item strong{color:#c6ed8d}</style></head>
 <body>
 <header><div><h1>🌿 Sítio do Meira</h1><small>Tranquilino e Dona Elisia • rotina da fazenda</small></div><button class="modebtn" id="houseBtn">🏡 Entrar na casa</button></header>
 <main>
@@ -41,8 +41,9 @@ footer{padding:0 12px 16px;text-align:center;color:#a7c6a2;font-size:12px}
 <section class="panel tasksPanel"><h2>✅ Tarefas de Tranquilino e Elisia</h2><div id="tasks"></div></section>
 <section class="panel"><h2>🎮 Controles</h2><div class="controls"><button id="walk">🚶 Caminhar</button><button id="feed">🌽 Alimentar</button><button id="waterBtn">💦 Irrigar</button><button id="collect">🧺 Coletar</button></div><small style="display:block;margin-top:8px;color:#b9d3ae">No computador: use as setas ou WASD. No celular: toque no mapa ou em uma tarefa.</small></section>
 <section class="evo-card"><h2>🌤️ Vida no sítio</h2>
-<div class="evo-line"><span>📅 Dia</span><b id="evoDay">1</b></div><div class="evo-line"><span>🕘 Horário</span><b id="evoClock">06:00</b></div><div class="evo-line"><span>🌦️ Clima</span><b id="evoWeather">Ensolarado</b></div><div class="evo-line"><span>💰 Caixa do sítio</span><b id="evoCash">R$ 0,00</b></div><div class="evo-line"><span>🏅 Tarefas do dia</span><b id="evoDone">0/10</b></div>
+<div class="evo-line"><span>🗓️ Mês</span><b id="evoMonth">Janeiro</b></div><div class="evo-line"><span>📅 Dia</span><b id="evoDay">1</b></div><div class="evo-line"><span>🕘 Horário</span><b id="evoClock">06:00</b></div><div class="evo-line"><span>🌦️ Clima</span><b id="evoWeather">Ensolarado</b></div><div class="evo-line"><span>💰 Caixa do sítio</span><b id="evoCash">R$ 0,00</b></div><div class="evo-line"><span>🏅 Tarefas do dia</span><b id="evoDone">0/10</b></div>
 <div class="evo-actions"><button id="sellEggs">🥚 Vender ovos</button><button id="sellMilk">🥛 Vender leite</button><button id="sellCrop">🌽 Vender colheita</button><button id="voiceToggle">🔊 Voz: ligada</button><button id="saveGame">💾 Salvar agora</button><button id="newDay">🌅 Próximo dia</button></div><div class="evo-note">Progresso salvo neste aparelho/navegador; não sincroniza entre dispositivos.</div></section>
+<section class="agenda-card"><h2>📆 Agenda da família</h2><div class="agenda-item"><strong>JANEIRO • Visita em família</strong><br>Vilson, filho de Tranquilino, e Dalva, sua nora, visitarão Tranquilino e Dona Elisia. Alimentar as galinhas e preparar uma refeição especial para recebê-los.</div><div class="agenda-item"><strong>🚜 Compra do Sr. Tranquilino</strong><br>Carroça para transportar ração, colheita e materiais.</div><div class="agenda-item"><strong>💧 Reserva para a seca</strong><br>Poço artesiano com bomba para abastecimento e irrigação na época de seca.</div><div class="evo-actions"><button id="visitPrep">🍲 Preparar visita</button><button id="wellTask">💧 Ver poço e bomba</button></div><div class="evo-note">Visita registrada para janeiro; o dia exato ainda não foi definido.</div></section>
 </aside></main>
 <footer>Jogo educativo de fazenda • mapa ilustrado • progresso salvo no navegador</footer>
 <script>
@@ -168,4 +169,33 @@ loadFarm();refresh();draw();updateEvo();
 setInterval(()=>{gameMinutes++;if(gameMinutes>=24*60){nextFarmDay();return}updateEvo();saveFarmQuiet()},3000);
 // Chamada inicial e pequenas falas de ambientação.
 setTimeout(()=>{if(voiceOn)speak('Bem-vindo ao Sítio do Meira. Vamos cuidar dos animais e da plantação!')},900);
+
+// Agenda da família, equipamentos e preparação da visita
+let gameMonth='Janeiro', chickens=8, chickensFed=false, mealPrepared=false, visitPrepared=false;
+let cartOwned=true, artesianWell=true, pumpWorking=true;
+const familyVisit={id:'familyVisit',name:'Preparar a casa para Vilson e Dalva em janeiro',x:500,y:470,who:'Dona Elisia',icon:'👨‍👩‍👧',msg:'A casa está preparada para receber Vilson e Dalva.',run:()=>{visitPrepared=true;}};
+const feedChickens={id:'feedJanChickens',name:'Alimentar as galinhas para a visita',x:190,y:260,who:'Tranquilino',icon:'🌽',msg:'As galinhas foram alimentadas para a visita de janeiro.',run:()=>{chickensFed=true;}};
+const prepareChickenMeal={id:'prepareChickenMeal',name:'Preparar galinhas para a refeição da família',x:205,y:260,who:'Dona Elisia',icon:'🍲',msg:'Dona Elisia preparou a refeição com 2 galinhas do sítio.',run:()=>{if(chickensFed&&chickens>=2){chickens-=2;mealPrepared=true;}else{say('Primeiro alimente as galinhas e confira se há pelo menos 2.');}}};
+const inspectWell={id:'inspectWellPump',name:'Verificar poço artesiano e bomba para a seca',x:280,y:440,who:'Tranquilino',icon:'💧',msg:'Poço artesiano e bomba verificados para garantir água durante a seca.',run:()=>{pumpWorking=true;}};
+tasks.push(feedChickens,prepareChickenMeal,familyVisit,inspectWell);
+const farmDrawOriginal=draw;
+draw=function(){farmDrawOriginal();
+ctx.save();
+rounded(35,350,82,42,5,'#8d5b2e','#4d321d');ctx.fillStyle='#5a3c23';ctx.beginPath();ctx.arc(55,397,11,0,Math.PI*2);ctx.arc(103,397,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#5a3c23';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(115,365);ctx.lineTo(150,350);ctx.stroke();text('🛒',75,378,24);text('CARROÇA',78,335,12,'#fff5d6');
+rounded(265,425,54,45,7,'#7896a5','#355968');rounded(278,410,28,20,4,'#a7c3d1','#355968');ctx.strokeStyle='#456b79';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(292,410);ctx.lineTo(292,385);ctx.lineTo(320,385);ctx.lineTo(320,410);ctx.stroke();text('💧',296,455,20);text('POÇO + BOMBA',300,480,11,'#fff');
+if(gameMonth==='Janeiro'){animal('👨',650,430,30);text('Vilson • filho',650,450,11,'#fff');animal('👩',710,430,30);text('Dalva • nora',710,450,11,'#fff');}
+ctx.restore();};
+const evoUpdateOld=updateEvo;
+updateEvo=function(){evoUpdateOld();const m=document.getElementById('evoMonth');if(m)m.textContent=gameMonth;};
+const saveQuietOld=saveFarmQuiet;
+saveFarmQuiet=function(){try{localStorage.setItem('sitioMeiraSaveV2',JSON.stringify({gameDay,gameMinutes,gameMonth,cash,weather,eggs,milk,crop,water,done:[...done],player,inside,chickens,chickensFed,mealPrepared,visitPrepared,cartOwned,artesianWell,pumpWorking}))}catch(e){}};
+const loadFarmOld=loadFarm;
+loadFarm=function(){loadFarmOld();try{const s=JSON.parse(localStorage.getItem('sitioMeiraSaveV2')||'null');if(s){gameMonth=s.gameMonth||'Janeiro';chickens=s.chickens??8;chickensFed=!!s.chickensFed;mealPrepared=!!s.mealPrepared;visitPrepared=!!s.visitPrepared;cartOwned=s.cartOwned!==false;artesianWell=s.artesianWell!==false;pumpWorking=s.pumpWorking!==false;}}catch(e){}};
+const nextDayOld=nextFarmDay;
+nextFarmDay=function(){nextDayOld();if(gameDay%30===1){const months=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];gameMonth=months[(months.indexOf(gameMonth)+1)%12]||'Janeiro';}updateEvo();draw();};
+document.getElementById('visitPrep').onclick=()=>{startTask('feedJanChickens');setTimeout(()=>startTask('prepareChickenMeal'),600);setTimeout(()=>startTask('familyVisit'),1200);};
+document.getElementById('wellTask').onclick=()=>startTask('inspectWellPump');
+const saveGameOld=saveFarm;
+saveFarm=function(){saveQuietOld();saveQuietOld();updateEvo();say('Progresso e agenda salvos neste aparelho.');};
+loadFarm();refresh();draw();updateEvo();
 </script></body></html>
