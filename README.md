@@ -18,3 +18,14 @@ Sítio de 10 hectares com porteira, terreiro, caminhão-pipa, tanque de 10.000 l
 
 ## Publicar
 No GitHub, entre em **Settings → Pages**, escolha **Deploy from a branch**, selecione `main` e a pasta `/ (root)`, e salve. O jogo ficará disponível no endereço de GitHub Pages indicado nessa página.
+
+
+## Evolução implementada
+- Rotina com relógio e ciclo de dias; as tarefas renovam no próximo dia.
+- Clima variável (sol, nublado, chuva leve e vento).
+- Caixa do sítio e venda de ovos, leite e colheita com valores simulados.
+- Recompensa em dinheiro por tarefa concluída.
+- Voz em português brasileiro com síntese de fala do navegador; pode ser ligada/desligada.
+- Salvamento automático no navegador e botão **Salvar agora**. O progresso fica no mesmo aparelho/navegador e não sincroniza entre dispositivos.
+
+> Esta atualização continua sendo um jogo 2D ilustrado. A versão 3D com câmera livre e animações completas fica para uma próxima etapa.
