@@ -647,6 +647,28 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  canvas.addEventListener('pointerup',e=>{drag=false;if(window.__sitioFirstPerson)return;const rect=canvas.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(pickables,true);if(hits.length){let o=hits[0].object;while(o&&!o.userData.label&&!Number.isInteger(o.userData.cropPlotIndex))o=o.parent;if(o&&Number.isInteger(o.userData.cropPlotIndex)&&window.__sitioHarvestPlot3D){window.__sitioHarvestPlot3D(o.userData.cropPlotIndex);return;}toast.textContent=o?.userData.label||'Você está explorando o Sítio do Meira.'}});
  canvas.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(34,Math.min(115,distance+e.deltaY*.045));setCamera()},{passive:false});
  canvas.addEventListener('contextmenu',e=>e.preventDefault());
+
+ function installFirstPerson(){
+ const canvas=document.getElementById('scene3d'),btn=document.getElementById('firstPersonBtn'),controls=document.getElementById('fpControls'),interact=document.getElementById('fpInteract'),tip=document.getElementById('tip');
+ if(!canvas||!btn||btn.dataset.fpReady)return;btn.dataset.fpReady='1';
+ let first=false,yaw=0,pitch=0,lookDrag=false,lastX=0,lastY=0;
+ const pos=new THREE.Vector3(0,1.72,15),keys={forward:false,back:false,left:false,right:false};
+ function updateCamera(){if(!camera)return;camera.position.copy(pos);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;}
+ function setMode(on){first=on;window.__sitioFirstPerson=on;btn.textContent=on?'🗺️ Sair da visão':'👁️ Visão do personagem';controls.classList.toggle('active',on);tip.textContent=on?'Visão em primeira pessoa • arraste para olhar • use setas/WASD para andar':'Arraste para girar a câmera • toque nos locais para explorar';if(on){if(!active)toggle(true);pos.set(0,1.72,15);yaw=0;pitch=0;updateCamera();}else setCamera();}
+ btn.addEventListener('click',()=>setMode(!first));
+ function start(d,e){e.preventDefault();keys[d]=true;try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}}
+ function end(d,e){e.preventDefault();keys[d]=false}
+ controls.querySelectorAll('[data-dir]').forEach(b=>{const d=b.dataset.dir;b.addEventListener('pointerdown',e=>start(d,e));b.addEventListener('pointerup',e=>end(d,e));b.addEventListener('pointercancel',e=>end(d,e));b.addEventListener('lostpointercapture',()=>keys[d]=false)});
+ window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','arrowup'].includes(k))keys.forward=true;if(['s','arrowdown'].includes(k))keys.back=true;if(['a','arrowleft'].includes(k))keys.left=true;if(['d','arrowright'].includes(k))keys.right=true});
+ window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(['w','arrowup'].includes(k))keys.forward=false;if(['s','arrowdown'].includes(k))keys.back=false;if(['a','arrowleft'].includes(k))keys.left=false;if(['d','arrowright'].includes(k))keys.right=false});
+ canvas.addEventListener('pointerdown',e=>{if(first){lookDrag=true;lastX=e.clientX;lastY=e.clientY}});
+ canvas.addEventListener('pointermove',e=>{if(!first||!lookDrag)return;yaw-=(e.clientX-lastX)*.0045;pitch=Math.max(-1.25,Math.min(1.25,pitch-(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY;updateCamera()});
+ canvas.addEventListener('pointerup',()=>{lookDrag=false});
+ interact.addEventListener('click',()=>{if(!first||!camera)return;raycaster.setFromCamera(new THREE.Vector2(0,0),camera);const hits=raycaster.intersectObjects(pickables,true);if(hits.length){let o=hits[0].object;while(o&&!o.userData.label&&!Number.isInteger(o.userData.cropPlotIndex))o=o.parent;if(o&&Number.isInteger(o.userData.cropPlotIndex)&&window.__sitioHarvestPlot3D){window.__sitioHarvestPlot3D(o.userData.cropPlotIndex);return;}toast.textContent='Você chegou perto: '+(o?.userData.label||'objeto do sítio');}else toast.textContent='Aponte para uma planta ou objeto e tente novamente.'});
+ animate=function(){if(!active)return;raf=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);for(const v of moving){v.g.position.x+=v.dir*v.speed*dt;if(v.g.position.x>90)v.g.position.x=-90;if(v.g.position.x< -90)v.g.position.x=90}if(first){const f=(keys.forward?1:0)-(keys.back?1:0),st=(keys.right?1:0)-(keys.left?1:0);if(f||st){const len=Math.hypot(f,st)||1;pos.x+=(Math.sin(yaw)*f+Math.cos(yaw)*st)/len*9*dt;pos.z+=(-Math.cos(yaw)*f+Math.sin(yaw)*st)/len*9*dt;pos.x=Math.max(-84,Math.min(84,pos.x));pos.z=Math.max(-58,Math.min(58,pos.z));updateCamera()}}renderer.render(scene,camera)};
+ }
+ window.__sitioThree=THREE;
+ window.addEventListener('load',installFirstPerson,{once:true});
 })();
 </script>
 
@@ -721,7 +743,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  let crop3DRoot=null,crop3DStages=[];
  const crop3DColors={milho:'#d8b34a',tomate:'#d84b38',abobora:'#e58c2e',cenoura:'#e8792c',morango:'#d93655',alface:'#65a94d',batata:'#b18a58',melancia:'#398c4c'};
  function buildCrop3DPlot(i){
-  const p=plots[i],T=THREE,root=new T.Group(),col=i%3,row=Math.floor(i/3);
+  const p=plots[i],T=window.__sitioThree,root=new T.Group(),col=i%3,row=Math.floor(i/3);
   root.position.set(34+col*7,0,-8+row*6);root.userData.cropPlotIndex=i;
   const soil=new T.Mesh(new T.BoxGeometry(5.4,.22,4.1),new T.MeshStandardMaterial({color:'#79543a',roughness:1}));soil.position.y=.06;soil.receiveShadow=true;root.add(soil);
   for(let n=0;n<3;n++){const furrow=new T.Mesh(new T.BoxGeometry(.12,.025,3.5),new T.MeshStandardMaterial({color:'#a98255'}));furrow.position.set(-1.7+n*1.7,.19,0);root.add(furrow);}
@@ -739,7 +761,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  }
  window.__sitioUpdateCrop3D=function(){
   if(!window.__sitioScene||typeof THREE==='undefined')return;
-  if(!crop3DRoot){crop3DRoot=new THREE.Group();crop3DRoot.name='Canteiros de cultivo interativos';window.__sitioScene.add(crop3DRoot);}
+  if(!crop3DRoot){crop3DRoot=new window.__sitioThree.Group();crop3DRoot.name='Canteiros de cultivo interativos';window.__sitioScene.add(crop3DRoot);}
   for(const p of crop3DRoot.children.slice())crop3DRoot.remove(p);
   for(let j=window.__sitioPickables.length-1;j>=0;j--){const o=window.__sitioPickables[j];if(o.userData&&Number.isInteger(o.userData.cropPlotIndex))window.__sitioPickables.splice(j,1);}
   for(let i=0;i<plots.length;i++)buildCrop3DPlot(i);
@@ -819,35 +841,5 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 </script>
 
 
-<script>
-// Modo imersivo em primeira pessoa, com controles de toque e teclado.
-(()=> {
- const canvas=document.getElementById('scene3d'),wrap=document.getElementById('gameWrap'),btn=document.getElementById('firstPersonBtn'),controls=document.getElementById('fpControls'),interact=document.getElementById('fpInteract'),tip=document.getElementById('tip');
- if(!canvas||!btn)return;
- let first=false,yaw=0,pitch=0,lookDrag=false,lastX=0,lastY=0;
- const pos=new THREE.Vector3(0,1.72,15),keys={forward:false,back:false,left:false,right:false};
- function updateCamera(){if(!camera)return;camera.position.copy(pos);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;}
- function setMode(on){first=on;window.__sitioFirstPerson=on;btn.textContent=on?'🗺️ Sair da visão':'👁️ Visão do personagem';controls.classList.toggle('active',on);tip.textContent=on?'Visão em primeira pessoa • arraste para olhar • use setas/WASD para andar':'Arraste para girar a câmera • toque nos locais para explorar';if(on){pos.set(0,1.72,15);yaw=0;pitch=0;updateCamera();}else{setCamera();}}
- btn.addEventListener('click',()=>setMode(!first));
- function moveStart(dir,e){e.preventDefault();keys[dir]=true;try{e.currentTarget.setPointerCapture(e.pointerId)}catch(err){}}
- function moveEnd(dir,e){e.preventDefault();keys[dir]=false}
- controls.querySelectorAll('[data-dir]').forEach(b=>{const dir=b.dataset.dir;b.addEventListener('pointerdown',e=>moveStart(dir,e));b.addEventListener('pointerup',e=>moveEnd(dir,e));b.addEventListener('pointercancel',e=>moveEnd(dir,e));b.addEventListener('lostpointercapture',()=>keys[dir]=false)});
- window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','arrowup'].includes(k))keys.forward=true;if(['s','arrowdown'].includes(k))keys.back=true;if(['a','arrowleft'].includes(k))keys.left=true;if(['d','arrowright'].includes(k))keys.right=true;});
- window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(['w','arrowup'].includes(k))keys.forward=false;if(['s','arrowdown'].includes(k))keys.back=false;if(['a','arrowleft'].includes(k))keys.left=false;if(['d','arrowright'].includes(k))keys.right=false;});
- canvas.addEventListener('pointerdown',e=>{if(!first)return;lookDrag=true;lastX=e.clientX;lastY=e.clientY;try{canvas.setPointerCapture(e.pointerId)}catch(err){}});
- canvas.addEventListener('pointermove',e=>{if(!first||!lookDrag)return;yaw-=(e.clientX-lastX)*.0045;pitch=Math.max(-1.25,Math.min(1.25,pitch-(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY;updateCamera()});
- canvas.addEventListener('pointerup',e=>{if(!first)return;lookDrag=false;if(Math.abs(e.clientX-lastX)+Math.abs(e.clientY-lastY)>8)return;});
- interact.addEventListener('click',()=>{
-  if(!first||!camera||!raycaster)return;
-  raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
-  const hits=raycaster.intersectObjects(pickables,true);
-  if(hits.length){let o=hits[0].object;while(o&&!o.userData.label&&!Number.isInteger(o.userData.cropPlotIndex))o=o.parent;if(o&&Number.isInteger(o.userData.cropPlotIndex)&&window.__sitioHarvestPlot3D){window.__sitioHarvestPlot3D(o.userData.cropPlotIndex);return;}const msg=o?.userData.label||'Você está observando o sítio de perto.';document.getElementById('toast').textContent='Você chegou perto: '+msg;}else document.getElementById('toast').textContent='Você está caminhando pelo Sítio do Meira.';
- });
- const oldAnimate=animate;
- animate=function(){if(!active)return;raf=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);for(const v of moving){v.g.position.x+=v.dir*v.speed*dt;if(v.g.position.x>90)v.g.position.x=-90;if(v.g.position.x< -90)v.g.position.x=90}
-  if(first){const speed=keys.forward||keys.back||keys.left||keys.right?9:0;const forward=(keys.forward?1:0)-(keys.back?1:0),strafe=(keys.right?1:0)-(keys.left?1:0);if(speed){const len=Math.hypot(forward,strafe)||1;pos.x+=(Math.sin(yaw)*forward+Math.cos(yaw)*strafe)/len*speed*dt;pos.z+=(-Math.cos(yaw)*forward+Math.sin(yaw)*strafe)/len*speed*dt;pos.x=Math.max(-84,Math.min(84,pos.x));pos.z=Math.max(-58,Math.min(58,pos.z));updateCamera();}}
-  renderer.render(scene,camera);
- };
-})();
-</script>
+<script>/* Primeira pessoa integrada ao módulo 3D principal. */</script>
 </body></html>
