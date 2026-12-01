@@ -760,7 +760,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   root.traverse(o=>{if(o.isMesh)o.userData.cropPlotIndex=i;});crop3DRoot.add(root);window.__sitioPickables.push(root);
  }
  window.__sitioUpdateCrop3D=function(){
-  if(!window.__sitioScene||typeof THREE==='undefined')return;
+  if(!window.__sitioScene||!window.__sitioThree)return;
   if(!crop3DRoot){crop3DRoot=new window.__sitioThree.Group();crop3DRoot.name='Canteiros de cultivo interativos';window.__sitioScene.add(crop3DRoot);}
   for(const p of crop3DRoot.children.slice())crop3DRoot.remove(p);
   for(let j=window.__sitioPickables.length-1;j>=0;j--){const o=window.__sitioPickables[j];if(o.userData&&Number.isInteger(o.userData.cropPlotIndex))window.__sitioPickables.splice(j,1);}
