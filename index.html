@@ -55,6 +55,14 @@ footer{padding:0 12px 16px;text-align:center;color:#a7c6a2;font-size:12px}
 <div class="evo-line"><span>💵 Venda de carne</span><b id="beefSales">R$ 0,00</b></div>
 <div class="evo-actions"><button id="sellBeef">🥩 Vender carne restante</button><button id="familyVisitTasks">👨‍👩‍👧‍👧 Organizar visita</button></div>
 <div class="evo-note" id="bbqStatus">Prepare os quartos, organize a casa e acompanhe as tarefas da família.</div></section>
+
+<section class="agenda-card" id="nephewVisitCard"><h2>🏍️ Visita do sobrinho de Elísia</h2>
+<div class="agenda-item"><strong>VRUUUM! Chegada de moto</strong><br>O sobrinho de Dona Elísia, filho de Saturno, chega fazendo barulho na moto. Veio de visita, buscar um pedaço da carne que sobrou do churrasco e tomar café.</div>
+<div class="agenda-item" id="nephewDialogue">A moto ainda está na estrada. Toque em “Receber visita” para iniciar a cena.</div>
+<div class="evo-line"><span>🥩 Carne reservada para a visita</span><b id="nephewMeat">3 kg</b></div>
+<div class="evo-actions"><button id="nephewArrive">🏍️ Receber visita</button><button id="nephewCoffee">☕ Servir café</button><button id="nephewMeatBuy">🥩 Vender 3 kg</button></div>
+<div class="evo-note" id="nephewStatus">Vilson e Dalva chegaram de São Paulo e estão na varanda para conversar com o visitante.</div></section>
+
 </aside></main>
 <footer>Jogo educativo de fazenda • mapa ilustrado • progresso salvo no navegador</footer>
 <script>
@@ -496,6 +504,21 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   person(-23,-2,'#386f9e','Vilson — caminhe pela fazenda');person(-17,-2,'#c34d48','Dalva — família');person(-11,-2,'#b45d9b','Dona Elisia — casa');person(4,1,'#8a6a3d','Sr. Tranquilino — fazendeiro');person(1,4,'#e7b84c','Júlia — visita à fazenda');person(-37,1,'#7a91bd','Verônica — quarto de hóspedes');
   // Caminhão-pipa e veículos em tráfego contínuo.
   vehicle(-55,31,'#d7dfe0','bus',1);vehicle(15,31,'#d3a333','car',-1);vehicle(65,31,'#bd3e32','car',1);vehicle(-10,31,'#3b75ad','car',-1);
+
+  // Moto do sobrinho de Elísia, filho de Saturno, na estrada de acesso.
+  const nephewBike=new THREE.Group();nephewBike.position.set(-78,.25,31);
+  const bikeMetal=mat('#303438'),bikeRed=mat('#c83f31'),bikeSeat=mat('#262a2b');
+  const wheelGeo=new THREE.CylinderGeometry(.48,.48,.22,16);
+  for(const wx of [-1.15,1.15]){const wh=new THREE.Mesh(wheelGeo,bikeMetal);wh.rotation.z=Math.PI/2;wh.position.set(wx,.48,0);wh.castShadow=true;nephewBike.add(wh);}
+  box(nephewBike,0,.85,0,1.5,.28,.42,bikeRed,'Moto do sobrinho de Elísia — chegada de Saturno');
+  box(nephewBike,-.1,1.05,0,.75,.18,.38,bikeSeat);
+  const rider=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,.8,10),mat('#355f91'));rider.position.set(-.1,1.55,0);nephewBike.add(rider);
+  const riderHead=new THREE.Mesh(new THREE.SphereGeometry(.28,12,10),mat('#d6a17b'));riderHead.position.set(.35,2.05,0);nephewBike.add(riderHead);
+  const helmet=new THREE.Mesh(new THREE.SphereGeometry(.32,12,10),mat('#242a30'));helmet.position.set(.35,2.18,0);nephewBike.add(helmet);
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),mat('#fff0a3'));lamp.position.set(.78,1.05,0);nephewBike.add(lamp);
+  nephewBike.userData.label='🏍️ Sobrinho de Elísia, filho de Saturno — veio comprar carne e tomar café';
+  scene.add(nephewBike);pickables.push(nephewBike);moving.push({g:nephewBike,dir:1,range:125,speed:7.5});
+
   // Cercas decorativas e placa do sítio.
   box(scene,0,2.2,22,8,4,.35,wood,'Portal do Sítio do Meira');box(scene,0,3.1,21.78,6,.5,.12,mat('#f3e4bd'),'SÍTIO DO MEIRA');
   for(let i=0;i<24;i++)tree(-75+i*6,-52,.65);
@@ -514,4 +537,55 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  canvas.addEventListener('contextmenu',e=>e.preventDefault());
 })();
 </script>
+
+<script>
+// Cena interativa da visita do sobrinho de Elísia (filho de Saturno).
+(()=> {
+ const el=id=>document.getElementById(id);
+ let arrived=false,coffee=false,meatKg=3,meatSold=false,bikeX=85,visiting=false;
+ const originalDraw=draw;
+ function motorcycleSound(){
+   try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ac=new AC();
+     const osc=ac.createOscillator(),gain=ac.createGain();osc.type='sawtooth';osc.frequency.setValueAtTime(85,ac.currentTime);osc.frequency.exponentialRampToValueAtTime(210,ac.currentTime+.32);osc.frequency.exponentialRampToValueAtTime(55,ac.currentTime+.9);gain.gain.setValueAtTime(.0001,ac.currentTime);gain.gain.exponentialRampToValueAtTime(.12,ac.currentTime+.08);gain.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+1.05);osc.connect(gain);gain.connect(ac.destination);osc.start();osc.stop(ac.currentTime+1.08);
+   }catch(e){}
+ }
+ function dialogue(msg){el('nephewDialogue').textContent=msg;el('nephewStatus').textContent=msg;}
+ function renderBike(){
+   if(!arrived)return;
+   ctx.save();
+   // moto com rodas, tanque e sobrinho no caminho da porteira
+   ctx.fillStyle='#202326';ctx.beginPath();ctx.arc(bikeX,535,14,0,Math.PI*2);ctx.arc(bikeX+43,535,14,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#b9c0c2';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(bikeX,535);ctx.lineTo(bikeX+20,516);ctx.lineTo(bikeX+43,535);ctx.moveTo(bikeX+20,516);ctx.lineTo(bikeX+29,535);ctx.stroke();
+   rounded(bikeX+14,512,23,10,5,'#c33d2f','#6d241e');rounded(bikeX+29,507,13,7,3,'#282b2c');
+   animal('🧑',bikeX+23,501,22);animal('🏍️',bikeX+20,539,22);
+   text('Filho de Saturno',bikeX+28,558,10,'#fff');
+   ctx.restore();
+ }
+ draw=function(){originalDraw();renderBike();};
+ el('nephewArrive').onclick=()=>{
+   if(arrived){dialogue('O sobrinho já chegou e está conversando com Vilson e Dalva.');return;}
+   arrived=true;visiting=true;bikeX=85;motorcycleSound();
+   dialogue('VRUUUM! A moto entra levantando poeira. “Bom dia, tia Elísia! Vim buscar um pedaço da carne que sobrou e tomar um cafezinho.”');
+   const timer=setInterval(()=>{bikeX+=7;if(bikeX>=270){bikeX=270;clearInterval(timer);dialogue('Ele estaciona a moto na varanda: “Vilson, Dalva, vocês chegaram de São Paulo? Como foi a viagem?”');}draw();},75);
+   try{localStorage.setItem('sitioMeiraNephewVisit',JSON.stringify({arrived,coffee,meatKg,meatSold}));}catch(e){}
+ };
+ el('nephewCoffee').onclick=()=>{
+   if(!arrived){dialogue('Primeiro receba o sobrinho pelo portão.');return;}
+   if(coffee){dialogue('O sobrinho já tomou o café: “Estava muito bom, tia Elísia!”');return;}
+   coffee=true;dialogue('Dalva serve café fresquinho. O sobrinho toma um gole e conversa com Vilson: “Aqui no sítio o café tem outro sabor!”');
+   try{localStorage.setItem('sitioMeiraNephewVisit',JSON.stringify({arrived,coffee,meatKg,meatSold}));}catch(e){}
+ };
+ el('nephewMeatBuy').onclick=()=>{
+   if(!arrived){dialogue('O sobrinho ainda não chegou para comprar a carne.');return;}
+   if(meatSold){dialogue('A porção de carne que sobrou já foi vendida para o sobrinho.');return;}
+   meatSold=true;meatKg=0;const value=3*32;cash+=value;beefSales+=value;
+   el('nephewMeat').textContent='0 kg';updateEvo();saveFarmQuiet();
+   dialogue('Elísia entrega 3 kg da carne que sobrou. O sobrinho paga R$ 96,00 e agradece: “Depois volto para mais um café!”');
+   try{localStorage.setItem('sitioMeiraNephewVisit',JSON.stringify({arrived,coffee,meatKg,meatSold}));}catch(e){}
+ };
+ try{const s=JSON.parse(localStorage.getItem('sitioMeiraNephewVisit')||'null');if(s){arrived=!!s.arrived;coffee=!!s.coffee;meatKg=s.meatKg??3;meatSold=!!s.meatSold;el('nephewMeat').textContent=meatKg+' kg';if(arrived)dialogue('O sobrinho de Elísia já chegou de moto. Vilson e Dalva estão na varanda para conversar.');}}catch(e){}
+ draw();
+})();
+</script>
+
 </body></html>
