@@ -46,6 +46,15 @@ footer{padding:0 12px 16px;text-align:center;color:#a7c6a2;font-size:12px}
 <section class="agenda-card"><h2>📆 Agenda da família</h2><div class="agenda-item"><strong>JANEIRO • Visita em família</strong><br>Vilson, filho de Tranquilino, e Dalva, sua nora, visitarão Tranquilino e Dona Elisia. Alimentar as galinhas e preparar uma refeição especial para recebê-los.</div><div class="agenda-item"><strong>🚜 Compra do Sr. Tranquilino</strong><br>Carroça para transportar ração, colheita e materiais.</div><div class="agenda-item"><strong>💧 Reserva para a seca</strong><br>Poço artesiano com bomba para abastecimento e irrigação na época de seca.</div><div class="evo-actions"><button id="visitPrep">🍲 Preparar visita</button><button id="wellTask">💧 Ver poço e bomba</button></div><div class="evo-note">Visita registrada para janeiro; o dia exato ainda não foi definido.</div></section>
 
 <section class="evo-card" id="kitchenCard"><h2>🍲 Cozinha da Dona Elisia</h2><div class="evo-line"><span>🥣 Café da manhã</span><b>07:00</b></div><div class="evo-line"><span>🍛 Almoço</span><b>12:00</b></div><div class="evo-line"><span>🍽️ Janta</span><b>19:00</b></div><div class="agenda-item" id="mealStatus">Dona Elisia está organizando os ingredientes da roça.</div><div class="agenda-item" id="pantryStatus">🌽 Milho • 🥔 Batata • 🌿 Mandioca • 🍌 Banana-da-terra • feijão • verduras</div><div class="evo-note">As refeições são preparadas automaticamente nos horários do sítio, usando os alimentos disponíveis.</div></section>
+
+<section class="agenda-card" id="familyBbqCard"><h2>👨‍👩‍👧‍👧 Visita da família e churrasco</h2>
+<div class="agenda-item"><strong>Verônica e Júlia chegam ao sítio</strong><br>Verônica é filha de Tranquilino e Dona Elisia; Júlia é a neta. As duas ficarão em quartos de hóspedes separados, preparados para a visita.</div>
+<div class="agenda-item"><strong>🌞 Manhã na fazenda</strong><br>Júlia acompanha Vilson e o Sr. Tranquilino para recolher ovos no galinheiro e tirar leite no curral. Dalva, Dona Elisia e Verônica arrumam a casa e organizam os quartos.</div>
+<div class="agenda-item"><strong>🔥 Churrasco em família</strong><br>Tranquilino prepara a carne bovina para o churrasco. O restante é separado em porções para venda.</div>
+<div class="evo-line"><span>🥩 Carne disponível</span><b id="beefStock">0 kg</b></div>
+<div class="evo-line"><span>💵 Venda de carne</span><b id="beefSales">R$ 0,00</b></div>
+<div class="evo-actions"><button id="sellBeef">🥩 Vender carne restante</button><button id="familyVisitTasks">👨‍👩‍👧‍👧 Organizar visita</button></div>
+<div class="evo-note" id="bbqStatus">Prepare os quartos, organize a casa e acompanhe as tarefas da família.</div></section>
 </aside></main>
 <footer>Jogo educativo de fazenda • mapa ilustrado • progresso salvo no navegador</footer>
 <script>
@@ -339,5 +348,38 @@ updateKitchen();
  // Anima os veículos sem depender de cliques ou do relógio acelerado do jogo.
  setInterval(()=>{if(!document.hidden)draw();},70);
 })();
+</script>
+
+<script>
+// Nova visita da família: Verônica, Júlia, Vilson e Dalva, com churrasco e venda da carne.
+let beefStock=0,beefSales=0,bbqReady=false,cowProcessed=false;
+const familyTasks=[
+ {id:'roomVeronica',name:'Preparar quarto de hóspedes da Verônica',x:815,y:530,who:'Dona Elisia',icon:'🛏️',msg:'Quarto da Verônica arrumado, com roupa de cama limpa.',run:()=>{}},
+ {id:'roomJulia',name:'Preparar quarto de hóspedes da Júlia',x:875,y:550,who:'Dalva',icon:'🧸',msg:'Quarto da Júlia preparado para a neta.',run:()=>{}},
+ {id:'cleanFamily',name:'Dalva, Elisia e Verônica arrumam a casa',x:500,y:470,who:'Dalva, Dona Elisia e Verônica',icon:'🧹',msg:'A família deixou a casa limpa e organizada para receber todos.',run:()=>{}},
+ {id:'collectFamilyEggs',name:'Júlia e Vilson recolhem ovos com Tranquilino',x:190,y:210,who:'Júlia, Vilson e Sr. Tranquilino',icon:'🥚',msg:'Júlia acompanhou Vilson e o avô Tranquilino e recolheu ovos fresquinhos.',run:()=>{eggs+=6;}},
+ {id:'milkFamily',name:'Júlia acompanha Vilson na ordenha',x:360,y:180,who:'Júlia, Vilson e Sr. Tranquilino',icon:'🥛',msg:'Júlia observou Vilson e o avô Tranquilino tirarem leite no curral: +8 litros.',run:()=>{milk+=8;}},
+ {id:'prepareCow',name:'Tranquilino prepara a carne para o churrasco',x:430,y:280,who:'Sr. Tranquilino',icon:'🥩',msg:'O boi foi abatido de forma apropriada fora da cena. Foram separados 15 kg para o churrasco e 105 kg para venda.',run:()=>{if(!cowProcessed){cowProcessed=true;beefStock+=105;bbqReady=true;}else say('O boi desta visita já foi preparado.');}},
+ {id:'familyBbq',name:'Preparar o churrasco para toda a família',x:520,y:500,who:'Tranquilino e família',icon:'🔥',msg:'Churrasco pronto! A família se reuniu para almoçar no sítio.',run:()=>{if(!bbqReady){say('Primeiro Tranquilino precisa preparar a carne.');return;} }},
+];
+tasks.push(...familyTasks);
+const oldDrawFamily=draw;
+draw=function(){oldDrawFamily();ctx.save();
+// Personagens visitantes e família reunida no quintal.
+animal('👨',690,455,29);text('Vilson',690,475,11,'#fff');
+animal('👩',735,455,29);text('Dalva',735,475,11,'#fff');
+animal('👩',780,455,29);text('Verônica',780,475,11,'#fff');
+animal('👧',825,455,27);text('Júlia',825,475,11,'#fff');
+if(bbqReady){rounded(650,500,170,54,8,'#594235','#2d211a');text('🔥 CHURRASCO',735,525,16,'#fff3d2');text('🥩 15 kg reservados',735,545,11,'#fff');}
+ctx.restore();};
+const oldRefreshFamily=refresh;
+refresh=function(){oldRefreshFamily();const stock=document.getElementById('beefStock'),sales=document.getElementById('beefSales'),status=document.getElementById('bbqStatus');if(stock)stock.textContent=beefStock+' kg';if(sales)sales.textContent=money(beefSales);if(status)status.textContent=bbqReady?'Churrasco preparado: 15 kg reservados para a família. '+beefStock+' kg disponíveis para venda.': 'Prepare os quartos, organize a casa e acompanhe as tarefas da família.';};
+const oldSaveQuietFamily=saveFarmQuiet;
+saveFarmQuiet=function(){oldSaveQuietFamily();try{const s=JSON.parse(localStorage.getItem('sitioMeiraSaveV2')||'{}');Object.assign(s,{beefStock,beefSales,bbqReady,cowProcessed});localStorage.setItem('sitioMeiraSaveV2',JSON.stringify(s));}catch(e){}};
+const oldLoadFarmFamily=loadFarm;
+loadFarm=function(){oldLoadFarmFamily();try{const s=JSON.parse(localStorage.getItem('sitioMeiraSaveV2')||'null');if(s){beefStock=s.beefStock||0;beefSales=s.beefSales||0;bbqReady=!!s.bbqReady;cowProcessed=!!s.cowProcessed;}}catch(e){}};
+document.getElementById('sellBeef').onclick=()=>{if(beefStock<=0){say('Ainda não há carne disponível para venda. Prepare o boi primeiro.');return;}const kg=beefStock,amount=kg*32;beefStock=0;beefSales+=amount;cash+=amount;refresh();updateEvo();saveFarmQuiet();say('Venda realizada: '+kg+' kg de carne a R$ 32,00/kg. Total '+money(amount)+'.');};
+document.getElementById('familyVisitTasks').onclick=()=>{say('Organize os dois quartos, arrume a casa e depois acompanhe Júlia na fazenda.');startTask('roomVeronica');};
+loadFarm();refresh();draw();updateEvo();
 </script>
 </body></html>
