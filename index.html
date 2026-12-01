@@ -40,8 +40,11 @@ footer{padding:0 12px 16px;text-align:center;color:#a7c6a2;font-size:12px}
 <div class="stat">🥚 Ovos<b id="eggs">0</b></div><div class="stat">🥛 Leite<b id="milk">0 L</b></div><div class="stat">🌱 Colheita<b id="crop">0</b></div><div class="stat">💧 Água<b id="water">10000 L</b></div><div class="stat">🐾 Animais<b>7 tipos</b></div><div class="stat">🌾 Terra<b>10 ha</b></div></div></section>
 <section class="panel tasksPanel"><h2>✅ Tarefas de Tranquilino e Elisia</h2><div id="tasks"></div></section>
 <section class="panel"><h2>🎮 Controles</h2><div class="controls"><button id="walk">🚶 Caminhar</button><button id="feed">🌽 Alimentar</button><button id="waterBtn">💦 Irrigar</button><button id="collect">🧺 Coletar</button></div><small style="display:block;margin-top:8px;color:#b9d3ae">No computador: use as setas ou WASD. No celular: toque no mapa ou em uma tarefa.</small></section>
+<section class="evo-card"><h2>🌤️ Vida no sítio</h2>
+<div class="evo-line"><span>📅 Dia</span><b id="evoDay">1</b></div><div class="evo-line"><span>🕘 Horário</span><b id="evoClock">06:00</b></div><div class="evo-line"><span>🌦️ Clima</span><b id="evoWeather">Ensolarado</b></div><div class="evo-line"><span>💰 Caixa do sítio</span><b id="evoCash">R$ 0,00</b></div><div class="evo-line"><span>🏅 Tarefas do dia</span><b id="evoDone">0/10</b></div>
+<div class="evo-actions"><button id="sellEggs">🥚 Vender ovos</button><button id="sellMilk">🥛 Vender leite</button><button id="sellCrop">🌽 Vender colheita</button><button id="voiceToggle">🔊 Voz: ligada</button><button id="saveGame">💾 Salvar agora</button><button id="newDay">🌅 Próximo dia</button></div><div class="evo-note">Progresso salvo neste aparelho/navegador; não sincroniza entre dispositivos.</div></section>
 </aside></main>
-<footer>Jogo educativo de fazenda • mapa ilustrado • progresso salvo apenas durante esta sessão</footer>
+<footer>Jogo educativo de fazenda • mapa ilustrado • progresso salvo no navegador</footer>
 <script>
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),toast=document.getElementById('toast');
 let eggs=0,milk=0,crop=0,water=10000,inside=false,done=new Set(),player={x:475,y:380},target=null,walkMode=false;
