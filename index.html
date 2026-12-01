@@ -246,4 +246,76 @@ const kitchenInterval=setInterval(checkMealTime,3000);
 const plantTask=tasks.find(t=>t.id==='plant');if(plantTask){const oldPlantRun=plantTask.run;plantTask.run=function(){oldPlantRun();['milho','batata','mandioca','banana','feijao','verduras'].forEach(k=>pantry[k]+=2);updateKitchen();say('A roça foi colhida! Dona Elisia guardou milho, batata, mandioca, banana-da-terra, feijão e verduras na despensa.');};}
 updateKitchen();
 </script>
+<style>
+/* Enquadramento aproximado da atividade: cena ampliada sobre o mapa */
+#taskScene{display:none;position:absolute;inset:0;z-index:8;background:linear-gradient(145deg,#102b20f5,#173c2cf7);padding:clamp(10px,2vw,22px);overflow:auto}
+#taskScene.active{display:flex;flex-direction:column;gap:10px}
+#taskScene .sceneTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#taskScene .sceneTop strong{font-size:clamp(16px,2.5vw,23px);color:#eff8d9}
+#taskScene button{border:1px solid #a7ca78;border-radius:10px;background:#315f3c;color:white;padding:9px 13px;font-weight:800}
+#taskScene .sceneFrame{position:relative;min-height:190px;flex:1;border:4px solid #b6d58a;border-radius:14px;overflow:hidden;background:#7eaa61;box-shadow:0 8px 28px #0008}
+#taskScene canvas{width:100%;height:100%;min-height:190px;object-fit:cover;display:block}
+#taskScene .sceneAction{background:#0b2118eF;border:1px solid #72965a;border-radius:12px;padding:12px}
+#taskScene .sceneAction .actor{font-size:clamp(34px,7vw,58px);margin-right:10px;animation:workBob 1s ease-in-out infinite alternate}
+#taskScene .sceneAction p{margin:5px 0 0;color:#d8e8c9;font-size:14px}
+#taskScene .sceneHint{font-size:12px;color:#b9d3ae;text-align:center}
+@keyframes workBob{from{transform:translateY(2px) rotate(-3deg)}to{transform:translateY(-5px) rotate(3deg)}}
+@media(max-width:500px){#taskScene .sceneFrame{min-height:220px}#taskScene canvas{min-height:220px}}
+</style>
+<div id="taskScene" aria-live="polite">
+ <div class="sceneTop"><strong id="sceneTitle">🔎 Atividade em destaque</strong><button id="closeScene" type="button">✕ Voltar ao sítio</button></div>
+ <div class="sceneFrame"><canvas id="sceneZoom" width="1000" height="620" aria-label="Enquadramento ampliado da tarefa"></canvas></div>
+ <div class="sceneAction"><div style="display:flex;align-items:center"><span class="actor" id="sceneActor">👨‍🌾</span><div><strong id="sceneWho">Tranquilino</strong><p id="sceneDescription">Está realizando a tarefa.</p></div></div></div>
+ <div class="sceneHint">Cena aproximada do local da tarefa. Toque em “Voltar ao sítio” para continuar no mapa.</div>
+</div>
+<script>
+(()=>{
+ const panel=document.getElementById('taskScene'),zoom=document.getElementById('sceneZoom'),zctx=zoom.getContext('2d');
+ const title=document.getElementById('sceneTitle'),who=document.getElementById('sceneWho'),desc=document.getElementById('sceneDescription'),actor=document.getElementById('sceneActor');
+ const descriptions={
+  eggs:'Dona Elisia está perto do galinheiro, recolhendo os ovos dos ninhos.',
+  milk:'Tranquilino está no curral, ordenhando a vaca e recolhendo o leite.',
+  pigs:'Tranquilino está colocando alimento no cocho dos porquinhos.',
+  chickens:'Dona Elisia está abastecendo o bebedouro das galinhas com água limpa.',
+  plant:'Tranquilino está trabalhando nos canteiros, plantando milho e verduras.',
+  irrigate:'Tranquilino está irrigando os canteiros para manter a plantação saudável.',
+  dogcat:'Dona Elisia está cuidando do cachorro Rex e da gata Mimi.',
+  house:'Dona Elisia está arrumando a sala e limpando a cozinha da casa.',
+  guest:'Dona Elisia está preparando as camas e organizando os quartos de hóspedes.',
+  truck:'Tranquilino está conferindo o caminhão e o reservatório de água.',
+  feedJanChickens:'Tranquilino está espalhando ração para alimentar as galinhas antes da visita.',
+  prepareChickenMeal:'Dona Elisia está preparando a refeição especial da família na cozinha.',
+  familyVisit:'Dona Elisia está organizando a casa para receber Vilson e Dalva.',
+  inspectWellPump:'Tranquilino está verificando o poço artesiano, a tubulação e a bomba.'
+ };
+ let closeTimer=null;
+ function showScene(task){
+  if(!task)return;
+  const actorEmoji=task.who==='Dona Elisia'?'👩‍🌾':'👨‍🌾';
+  title.textContent='🔎 '+task.name;
+  who.textContent=task.who;
+  actor.textContent=actorEmoji;
+  desc.textContent=descriptions[task.id]||task.msg||'Está realizando a tarefa no sítio.';
+  panel.classList.add('active');
+  // Recorta e amplia a área do mapa em torno do local da atividade.
+  const cx=task.x,cy=task.y,sw=Math.min(390,canvas.width),sh=Math.min(270,canvas.height);
+  const sx=Math.max(0,Math.min(canvas.width-sw,cx-sw/2));
+  const sy=Math.max(0,Math.min(canvas.height-sh,cy-sh/2));
+  zctx.clearRect(0,0,zoom.width,zoom.height);
+  zctx.imageSmoothingEnabled=true;
+  zctx.imageSmoothingQuality='high';
+  zctx.drawImage(canvas,sx,sy,sw,sh,0,0,zoom.width,zoom.height);
+ }
+ document.getElementById('closeScene').addEventListener('click',()=>panel.classList.remove('active'));
+ const startBeforeScene=startTask;
+ startTask=function(id){
+  const task=tasks.find(t=>t.id===id);
+  startBeforeScene(id);
+  if(!task)return;
+  clearTimeout(closeTimer);
+  // Espera a movimentação e a conclusão visual da tarefa antes de ampliar o cenário.
+  closeTimer=setTimeout(()=>{draw();showScene(task);},360);
+ };
+})();
+</script>
 </body></html>
