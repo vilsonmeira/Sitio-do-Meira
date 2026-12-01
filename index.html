@@ -224,7 +224,7 @@ updateEvo=function(){updateEvoBusOld();draw();};
  const nearTranquilino=Math.hypot(x-player.x,y-(player.y-18))<42;
  const nearElisia=Math.hypot(x-470,y-440)<42;
  if(nearTranquilino||nearElisia){tasksHidden=!tasksHidden;taskPanel.style.display=tasksHidden?'none':'';say(tasksHidden?(nearElisia?'Dona Elisia: vou cuidar da cozinha. As tarefas ficaram recolhidas.':'Tranquilino: vamos trabalhar! As tarefas ficaram recolhidas.'):'A lista de tarefas está aberta novamente.');}
- });
+ },true);
 })();
 // Despensa e refeições diárias da Dona Elisia, com aviso falado quando ficam prontas.
 const pantry={milho:8,batata:8,mandioca:8,banana:daTerraFix(),feijao:8,verduras:8,ovos:8,leite:8};
