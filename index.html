@@ -488,7 +488,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  function fenceLine(x1,z1,x2,z2){const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),n=Math.ceil(len/3);for(let i=0;i<=n;i++){const t=i/n;box(scene,x1+dx*t,0.8,z1+dz*t,.24,1.6,.24,wood)}const rails=2;for(let j=0;j<rails;j++){const y=.55+j*.58;const beam=box(scene,(x1+x2)/2,y,(z1+z2)/2,len,.16,.16,lightWood);beam.rotation.y=-Math.atan2(dz,dx)}}
  function vehicle(x,z,color,type='car',dir=1){const g=new THREE.Group();g.position.set(x,.25,z);const isBus=type==='bus',length=isBus?8:4.2,height=isBus?2.5:1.25;box(g,0,height/2,0,length,height,2.05,mat(color),isBus?'Ônibus passando na estrada':'Carro passando na estrada');box(g,0,height+.05,0,length*.58,.75,1.8,mat('#a9d3df'));for(const wx of [-length*.32,length*.32])for(const wz of [-1,1]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.22,12),mat('#202326'));wheel.rotation.x=Math.PI/2;wheel.position.set(wx,.35,wz);g.add(wheel)}g.userData.label=isBus?'Ônibus na estrada rural':'Veículo na estrada rural';scene.add(g);moving.push({g,dir,range:125,speed:isBus?8:12+Math.random()*5});pickables.push(g)}
  function init(){
-  scene=new THREE.Scene();scene.background=new THREE.Color('#b9d9e9');scene.fog=new THREE.Fog('#b9d9e9',100,190);
+  scene=new THREE.Scene();window.__sitioScene=scene;window.__sitioPickables=pickables;scene.background=new THREE.Color('#b9d9e9');scene.fog=new THREE.Fog('#b9d9e9',100,190);
   camera=new THREE.PerspectiveCamera(48,1,.1,350);
   renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
   scene.add(new THREE.HemisphereLight('#eaf6ff','#5d7446',2));
@@ -735,13 +735,13 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
    }
    root.userData.label=stage===4?'🌟 '+types[p.type].name+' pronto para colher':'🌱 '+types[p.type].name+' crescendo';
   }else root.userData.label='Canteiro vazio — plante uma semente no painel de plantação';
-  root.traverse(o=>{if(o.isMesh)o.userData.cropPlotIndex=i;});crop3DRoot.add(root);pickables.push(root);
+  root.traverse(o=>{if(o.isMesh)o.userData.cropPlotIndex=i;});crop3DRoot.add(root);window.__sitioPickables.push(root);
  }
  window.__sitioUpdateCrop3D=function(){
-  if(typeof scene==='undefined'||!scene||typeof THREE==='undefined')return;
-  if(!crop3DRoot){crop3DRoot=new THREE.Group();crop3DRoot.name='Canteiros de cultivo interativos';scene.add(crop3DRoot);}
+  if(!window.__sitioScene||typeof THREE==='undefined')return;
+  if(!crop3DRoot){crop3DRoot=new THREE.Group();crop3DRoot.name='Canteiros de cultivo interativos';window.__sitioScene.add(crop3DRoot);}
   for(const p of crop3DRoot.children.slice())crop3DRoot.remove(p);
-  pickables=pickables.filter(o=>!o.userData||!Number.isInteger(o.userData.cropPlotIndex));
+  for(let j=window.__sitioPickables.length-1;j>=0;j--){const o=window.__sitioPickables[j];if(o.userData&&Number.isInteger(o.userData.cropPlotIndex))window.__sitioPickables.splice(j,1);}
   for(let i=0;i<plots.length;i++)buildCrop3DPlot(i);
  };
  window.__sitioHarvestPlot3D=function(i){
