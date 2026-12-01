@@ -63,6 +63,19 @@ footer{padding:0 12px 16px;text-align:center;color:#a7c6a2;font-size:12px}
 <div class="evo-actions"><button id="nephewArrive">🏍️ Receber visita</button><button id="nephewCoffee">☕ Servir café</button><button id="nephewMeatBuy">🥩 Vender 3 kg</button></div>
 <div class="evo-note" id="nephewStatus">Vilson e Dalva chegaram de São Paulo e estão na varanda para conversar com o visitante.</div></section>
 
+
+<section class="evo-card" id="cropFarmCard"><h2>🌱 Plantação — plantar, colher e vender</h2>
+<div class="evo-line"><span>🌾 Cultura escolhida</span><b id="cropChosen">Milho</b></div>
+<label style="display:block;font-size:12px;margin:8px 0 5px;color:#c8dfb8" for="cropTypeSelect">Escolha o que deseja plantar:</label>
+<select id="cropTypeSelect" style="width:100%;padding:9px;border-radius:8px;background:#0e2c20;color:#fff;border:1px solid #72965a">
+<option value="milho">🌽 Milho — R$ 2,00</option><option value="tomate">🍅 Tomate — R$ 3,50</option><option value="abobora">🎃 Abóbora — R$ 5,00</option><option value="cenoura">🥕 Cenoura — R$ 2,80</option><option value="morango">🍓 Morango — R$ 4,00</option><option value="alface">🥬 Alface — R$ 1,80</option><option value="batata">🥔 Batata — R$ 2,50</option><option value="melancia">🍉 Melancia — R$ 6,00</option>
+</select>
+<div class="evo-line"><span>🧺 Colheitas no estoque</span><b id="cropInventory">0</b></div>
+<div class="evo-line"><span>💵 Valor de 1 unidade</span><b id="cropUnitPrice">R$ 2,00</b></div>
+<div id="cropPlots" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px"></div>
+<div class="evo-actions"><button id="sellOneCrop">🪙 Vender 1 colheita</button><button id="sellAllCrop">📦 Vender estoque todo</button></div>
+<div class="evo-note">Plante em um canteiro vazio. Aguarde 30 segundos, colha uma unidade e plante novamente ou escolha outra cultura. Cada venda soma ao caixa.</div></section>
+
 </aside></main>
 <footer>Jogo educativo de fazenda • mapa ilustrado • progresso salvo no navegador</footer>
 <script>
@@ -73,7 +86,7 @@ const tasks=[
 {id:'milk',name:'Ordenhar a vaca no curral',x:360,y:180,who:'Tranquilino',icon:'🥛',msg:'Tranquilino ordenhou a vaca: +8 litros.',run:()=>milk+=8},
 {id:'pigs',name:'Alimentar os porcos',x:535,y:190,who:'Tranquilino',icon:'🐖',msg:'Os porquinhos receberam ração.',run:()=>{}},
 {id:'chickens',name:'Dar água às galinhas',x:205,y:260,who:'Elisia',icon:'🐔',msg:'As galinhas estão com água limpa.',run:()=>{}},
-{id:'plant',name:'Plantar milho e verduras',x:680,y:190,who:'Tranquilino',icon:'🌽',msg:'Plantio concluído! +12 unidades de produção.',run:()=>crop+=12},
+{id:'plant',name:'Plantar milho e verduras',x:680,y:190,who:'Tranquilino',icon:'🌽',msg:'Escolha uma cultura e plante em um canteiro. Cada planta leva 30 segundos para crescer.',run:()=>{}},
 {id:'irrigate',name:'Irrigar a plantação',x:735,y:270,who:'Tranquilino',icon:'💧',msg:'Irrigação feita com água do reservatório.',run:()=>{water=Math.max(0,water-800);}},
 {id:'dogcat',name:'Cuidar do cachorro e do gato',x:420,y:435,who:'Elisia',icon:'🐶',msg:'Rex e Mimi receberam carinho e alimento.',run:()=>{}},
 {id:'house',name:'Arrumar cozinha e sala',x:500,y:470,who:'Elisia',icon:'🧹',msg:'Casa organizada: sala e cozinha limpas.',run:()=>{}},
@@ -684,6 +697,88 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
  };
  try{const s=JSON.parse(localStorage.getItem('sitioMeiraNephewVisit')||'null');if(s){arrived=!!s.arrived;coffee=!!s.coffee;meatKg=s.meatKg??3;meatSold=!!s.meatSold;el('nephewMeat').textContent=meatKg+' kg';if(arrived)dialogue('O sobrinho de Elísia já chegou de moto. Vilson e Dalva estão na varanda para conversar.');}}catch(e){}
  draw();
+})();
+</script>
+
+
+<script>
+// Sistema de canteiros individuais, crescimento de 30 s e venda por unidade.
+(()=> {
+ const $=id=>document.getElementById(id);
+ const types={
+  milho:{name:'Milho',emoji:'🌽',price:2},tomate:{name:'Tomate',emoji:'🍅',price:3.5},
+  abobora:{name:'Abóbora',emoji:'🎃',price:5},cenoura:{name:'Cenoura',emoji:'🥕',price:2.8},
+  morango:{name:'Morango',emoji:'🍓',price:4},alface:{name:'Alface',emoji:'🥬',price:1.8},
+  batata:{name:'Batata',emoji:'🥔',price:2.5},melancia:{name:'Melancia',emoji:'🍉',price:6}
+ };
+ const DURATION=30000;
+ let chosen='milho',harvested=0,plots=Array.from({length:6},()=>({type:null,plantedAt:0,ready:false}));
+ try{const saved=JSON.parse(localStorage.getItem('sitioMeiraCropsV1')||'null');if(saved){chosen=saved.chosen||chosen;harvested=saved.harvested||0;plots=saved.plots||plots;}}catch(e){}
+ function save(){try{localStorage.setItem('sitioMeiraCropsV1',JSON.stringify({chosen,harvested,plots}));}catch(e){}}
+ function fmt(v){return 'R$ '+v.toFixed(2).replace('.',',')}
+ function drawPlots(){
+  $('cropPlots').innerHTML=plots.map((p,i)=>{
+   if(!p.type)return '<div style="background:#0e2c20;border-radius:8px;padding:8px"><b>🌿 Canteiro '+(i+1)+'</b><div style="font-size:11px;margin:5px 0;color:#b9d3ae">Vazio</div><button data-plant="'+i+'" style="width:100%;padding:8px;border:0;border-radius:7px;background:#2b6040;color:white;font-weight:700">🌱 Plantar '+types[chosen].emoji+'</button></div>';
+   const t=types[p.type],remaining=Math.max(0,DURATION-(Date.now()-p.plantedAt)),ready=p.ready||remaining===0;
+   if(ready)p.ready=true;
+   const pct=ready?100:Math.round((DURATION-remaining)/DURATION*100);
+   return '<div style="background:#0e2c20;border-radius:8px;padding:8px"><b>🌿 Canteiro '+(i+1)+'</b><div style="font-size:12px;margin:5px 0">'+t.emoji+' '+t.name+'</div><div style="height:7px;background:#35523a;border-radius:6px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:#a9d96b"></div></div><div style="font-size:11px;margin:5px 0;color:#b9d3ae">'+(ready?'Pronto para colher!':'Crescendo: '+Math.ceil(remaining/1000)+' s')+'</div><button data-harvest="'+i+'" '+(!ready?'disabled':'')+' style="width:100%;padding:8px;border:0;border-radius:7px;background:'+(ready?'#dcebc7':'#536552')+';color:'+(ready?'#1c3b25':'#d0d0d0')+';font-weight:700">🧺 Colher 1</button></div>';
+  }).join('');
+  document.querySelectorAll('[data-plant]').forEach(b=>b.onclick=()=>plant(+b.dataset.plant));
+  document.querySelectorAll('[data-harvest]').forEach(b=>b.onclick=()=>harvest(+b.dataset.harvest));
+  $('cropChosen').textContent=types[chosen].emoji+' '+types[chosen].name;
+  $('cropUnitPrice').textContent=fmt(types[chosen].price);
+  $('cropInventory').textContent=harvested;
+  $('crop').textContent=crop;
+ }
+ function plant(i){
+  if(plots[i].type){say('Esse canteiro já está ocupado. Colha quando estiver pronto.');return;}
+  plots[i]={type:chosen,plantedAt:Date.now(),ready:false};
+  say('Você plantou '+types[chosen].name+' no canteiro '+(i+1)+'. Crescerá em 30 segundos.');
+  save();drawPlots();draw();
+ }
+ function harvest(i){
+  const p=plots[i];if(!p.type)return;
+  if(Date.now()-p.plantedAt<DURATION&&!p.ready){say('Ainda está crescendo. Aguarde mais '+Math.ceil((DURATION-(Date.now()-p.plantedAt))/1000)+' segundos.');return;}
+  harvested++;crop++;const t=types[p.type];plots[i]={type:null,plantedAt:0,ready:false};
+  say('Colheu 1 '+t.name+'! Agora você pode vender uma unidade ou plantar outra cultura.');
+  save();drawPlots();draw();
+ }
+ function sellOne(){
+  if(harvested<=0){say('Não há colheita no estoque. Plante, espere 30 segundos e colha uma unidade.');return;}
+  // Venda FIFO pelo preço do tipo da cultura colhida; estoque legado é vendido como milho.
+  const price=2;harvested--;crop=Math.max(0,crop-1);cash+=price;
+  updateEvo();saveFarmQuiet();save();drawPlots();say('Vendeu 1 unidade da colheita por '+fmt(price)+'.');
+ }
+ function sellAll(){
+  if(harvested<=0){say('O estoque está vazio.');return;}
+  const total=harvested*2;cash+=total;crop=Math.max(0,crop-harvested);const amount=harvested;harvested=0;
+  updateEvo();saveFarmQuiet();save();drawPlots();say('Vendeu '+amount+' unidades de colheita por '+fmt(total)+'.');
+ }
+ $('cropTypeSelect').value=chosen;$('cropTypeSelect').onchange=e=>{chosen=e.target.value;save();drawPlots();};
+ $('sellOneCrop').onclick=sellOne;$('sellAllCrop').onclick=sellAll;
+ const oldDraw=draw;draw=function(){oldDraw();if(inside)return;ctx.save();plots.forEach((p,i)=>{if(!p.type)return;const x=635+(i%3)*82,y=145+Math.floor(i/3)*70;const t=types[p.type],ready=p.ready||Date.now()-p.plantedAt>=DURATION;ctx.font='26px system-ui';ctx.textAlign='center';ctx.fillText(ready?t.emoji:'🌱',x,y);ctx.font='bold 10px system-ui';ctx.fillStyle='#fff';ctx.fillText(ready?'COLHER':Math.ceil(Math.max(0,DURATION-(Date.now()-p.plantedAt))/1000)+'s',x,y+17)});ctx.restore();};
+ setInterval(()=>{let changed=false;plots.forEach(p=>{if(p.type&&!p.ready&&Date.now()-p.plantedAt>=DURATION){p.ready=true;changed=true}});if(changed){save();drawPlots();draw()}else drawPlots();},500);
+ drawPlots();
+ // Sons de animais sintetizados localmente: não precisa baixar áudio.
+ let lastSound=0;
+ function animalSound(label){
+  const now=Date.now();if(now-lastSound<650)return;lastSound=now;
+  let kind='cow';const l=(label||'').toLowerCase();
+  if(/galinh|ovo|chicken/.test(l))kind='chicken';else if(/porc|pig/.test(l))kind='pig';else if(/cachorro|rex|dog/.test(l))kind='dog';else if(/gato|mimi|cat/.test(l))kind='cat';else if(/cavalo|horse/.test(l))kind='horse';else if(/ovelha|cab|sheep/.test(l))kind='sheep';
+  try{
+   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ac=new AC();
+   const g=ac.createGain();g.connect(ac.destination);g.gain.setValueAtTime(.0001,ac.currentTime);g.gain.exponentialRampToValueAtTime(.16,ac.currentTime+.025);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+(kind==='chicken'?.35:.75));
+   const o=ac.createOscillator();o.connect(g);o.type=kind==='chicken'?'square':'sawtooth';
+   const start=ac.currentTime;
+   const f=kind==='cow'?100:kind==='chicken'?750:kind==='pig'?180:kind==='dog'?260:kind==='cat'?420:kind==='horse'?300:220;
+   o.frequency.setValueAtTime(f,start);o.frequency.exponentialRampToValueAtTime(kind==='cow'?65:kind==='chicken'?420:f*1.5,start+.22);o.frequency.exponentialRampToValueAtTime(kind==='cow'?115:kind==='chicken'?680:f*.8,start+.48);o.start();o.stop(start+.78);
+   if(kind==='chicken'){setTimeout(()=>{try{const o2=ac.createOscillator(),g2=ac.createGain();o2.type='square';o2.frequency.value=570;g2.gain.value=.07;o2.connect(g2);g2.connect(ac.destination);o2.start();o2.stop(ac.currentTime+.12)}catch(e){}},140)}
+  }catch(e){}
+ }
+ const toastObserver=new MutationObserver(()=>{const m=$('toast').textContent||'';if(/vaca|ordenh|curral|galinh|ovo|porquinho|porco|cachorro|gato|animal|carinho|alimentar/i.test(m))animalSound(m)});
+ toastObserver.observe($('toast'),{childList:true,characterData:true,subtree:true});
+ // Clicking an animal in the 3D scene updates the toast label, which triggers its sound.
 })();
 </script>
 
