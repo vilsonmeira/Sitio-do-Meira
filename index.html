@@ -22,6 +22,14 @@ aside{display:flex;flex-direction:column;gap:10px}
 footer{padding:0 12px 16px;text-align:center;color:#a7c6a2;font-size:12px}
 @media(max-width:850px){main{grid-template-columns:1fr;padding:8px}aside{display:grid;grid-template-columns:1fr 1fr}.panel.tasksPanel{grid-column:1/-1}#gameWrap{min-height:0}header{padding:10px}}
 @media(max-width:500px){aside{grid-template-columns:1fr}.panel.tasksPanel{grid-column:auto}.stats{grid-template-columns:repeat(3,1fr)}}
+</style><style>
+.evo-card{background:#173c2c;border:1px solid #456b4c;border-radius:12px;padding:12px;color:#fff}
+.evo-card h2{font-size:16px;margin:0 0 8px;color:#e7f2c9}
+.evo-line{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin:5px 0}
+.evo-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
+.evo-actions button{border:1px solid #72965a;border-radius:9px;background:#2b6040;color:white;padding:9px;font-weight:700;cursor:pointer}
+.evo-note{font-size:11px;color:#b9d3ae;margin-top:8px}
+@media(max-width:850px){.evo-card{grid-column:1/-1}}
 </style></head>
 <body>
 <header><div><h1>🌿 Sítio do Meira</h1><small>Tranquilino e Dona Elisia • rotina da fazenda</small></div><button class="modebtn" id="houseBtn">🏡 Entrar na casa</button></header>
@@ -93,4 +101,68 @@ document.getElementById('walk').onclick=()=>{walkMode=!walkMode;say(walkMode?'Mo
 document.getElementById('feed').onclick=()=>{startTask('pigs');};document.getElementById('waterBtn').onclick=()=>startTask('irrigate');document.getElementById('collect').onclick=()=>{if(!done.has('eggs'))startTask('eggs');else if(!done.has('milk'))startTask('milk');else say('Você já coletou ovos e leite hoje!')};
 window.addEventListener('keydown',e=>{let k=e.key.toLowerCase(),d=12;if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(k)){e.preventDefault();if(k==='arrowup'||k==='w')player.y-=d;if(k==='arrowdown'||k==='s')player.y+=d;if(k==='arrowleft'||k==='a')player.x-=d;if(k==='arrowright'||k==='d')player.x+=d;player.x=Math.max(20,Math.min(940,player.x));player.y=Math.max(40,Math.min(590,player.y));draw()}});
 refresh();draw();
+
+// --- Evolução do jogo ---
+let gameDay=1, gameMinutes=360, cash=0, voiceOn=true, weather='Ensolarado', dayReward=0;
+const weatherList=['Ensolarado','Nublado','Chuva leve','Ventania'];
+function money(v){return 'R$ '+v.toFixed(2).replace('.',',')}
+function updateEvo(){
+ const el=id=>document.getElementById(id);
+ if(!el('evoDay'))return;
+ el('evoDay').textContent=gameDay;
+ el('evoClock').textContent=String(Math.floor(gameMinutes/60)%24).padStart(2,'0')+':'+String(gameMinutes%60).padStart(2,'0');
+ el('evoWeather').textContent=weather;
+ el('evoCash').textContent=money(cash);
+ el('evoDone').textContent=done.size+'/'+tasks.length;
+ el('voiceToggle').textContent='🔊 Voz: '+(voiceOn?'ligada':'desligada');
+}
+function saveFarm(){
+ try{localStorage.setItem('sitioMeiraSaveV2',JSON.stringify({gameDay,gameMinutes,cash,weather,eggs,milk,crop,water,done:[...done],player,inside}));}
+ catch(e){console.warn('Não foi possível salvar o jogo',e)}
+ updateEvo();say('💾 Progresso salvo neste aparelho!');
+}
+function loadFarm(){
+ try{const s=JSON.parse(localStorage.getItem('sitioMeiraSaveV2')||'null');if(!s)return;
+ gameDay=s.gameDay||1;gameMinutes=s.gameMinutes||360;cash=s.cash||0;weather=s.weather||weatherList[0];
+ eggs=s.eggs||0;milk=s.milk||0;crop=s.crop||0;water=s.water??10000;done=new Set(s.done||[]);
+ if(s.player)player=s.player;inside=!!s.inside;
+ }catch(e){console.warn('Save indisponível',e)}
+}
+function speak(text){
+ if(!voiceOn||!('speechSynthesis'in window))return;
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='pt-BR';u.rate=0.94;u.pitch=1.02;speechSynthesis.speak(u)}catch(e){}
+}
+const oldSay=say;
+say=function(message){oldSay(message);speak(message);};
+function sell(kind){
+ const prices={eggs:1.5,milk:3.2,crop:2.0},names={eggs:'ovos',milk:'litros de leite',crop:'unidades da colheita'};
+ let amount=kind==='eggs'?eggs:kind==='milk'?milk:crop;
+ if(amount<=0){say('Ainda não há '+names[kind]+' para vender. Faça a tarefa de produção primeiro.');return}
+ const total=amount*prices[kind];cash+=total;
+ if(kind==='eggs')eggs=0;else if(kind==='milk')milk=0;else crop=0;
+ refresh();updateEvo();saveFarmQuiet();say('Venda realizada: '+amount+' '+names[kind]+'. Entraram '+money(total)+' no caixa.');
+}
+function saveFarmQuiet(){try{localStorage.setItem('sitioMeiraSaveV2',JSON.stringify({gameDay,gameMinutes,cash,weather,eggs,milk,crop,water,done:[...done],player,inside}))}catch(e){}}
+function nextFarmDay(){
+ gameDay++;gameMinutes=360;weather=weatherList[Math.floor(Math.random()*weatherList.length)];done.clear();dayReward=0;
+ refresh();updateEvo();saveFarmQuiet();say('🌅 Bom dia! Dia '+gameDay+' no Sítio do Meira. Clima: '+weather+'. As tarefas do dia foram renovadas.');
+}
+const oldStartTask=startTask;
+startTask=function(id){
+ const wasDone=done.has(id);oldStartTask(id);
+ if(!wasDone)setTimeout(()=>{if(done.has(id)){cash+=5;dayReward+=5;saveFarmQuiet();updateEvo();}},450);
+};
+document.getElementById('sellEggs').onclick=()=>sell('eggs');
+document.getElementById('sellMilk').onclick=()=>sell('milk');
+document.getElementById('sellCrop').onclick=()=>sell('crop');
+document.getElementById('voiceToggle').onclick=()=>{voiceOn=!voiceOn;updateEvo();say(voiceOn?'Voz do sítio ativada.':'Voz do sítio desligada.');};
+document.getElementById('saveGame').onclick=saveFarm;
+document.getElementById('newDay').onclick=nextFarmDay;
+const oldRefresh=refresh;
+refresh=function(){oldRefresh();updateEvo();};
+loadFarm();refresh();draw();updateEvo();
+// Relógio de rotina: avança um minuto do jogo a cada 3 segundos reais.
+setInterval(()=>{gameMinutes++;if(gameMinutes>=24*60){nextFarmDay();return}updateEvo();saveFarmQuiet()},3000);
+// Chamada inicial e pequenas falas de ambientação.
+setTimeout(()=>{if(voiceOn)speak('Bem-vindo ao Sítio do Meira. Vamos cuidar dos animais e da plantação!')},900);
 </script></body></html>
