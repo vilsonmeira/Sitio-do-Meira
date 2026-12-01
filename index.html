@@ -44,6 +44,8 @@ footer{padding:0 12px 16px;text-align:center;color:#a7c6a2;font-size:12px}
 <div class="evo-line"><span>🗓️ Mês</span><b id="evoMonth">Janeiro</b></div><div class="evo-line"><span>📅 Dia</span><b id="evoDay">1</b></div><div class="evo-line"><span>🕘 Horário</span><b id="evoClock">06:00</b></div><div class="evo-line"><span>🌦️ Clima</span><b id="evoWeather">Ensolarado</b></div><div class="evo-line"><span>💰 Caixa do sítio</span><b id="evoCash">R$ 0,00</b></div><div class="evo-line"><span>🏅 Tarefas do dia</span><b id="evoDone">0/10</b></div>
 <div class="evo-actions"><button id="sellEggs">🥚 Vender ovos</button><button id="sellMilk">🥛 Vender leite</button><button id="sellCrop">🌽 Vender colheita</button><button id="voiceToggle">🔊 Voz: ligada</button><button id="saveGame">💾 Salvar agora</button><button id="newDay">🌅 Próximo dia</button></div><div class="evo-note">Progresso salvo neste aparelho/navegador; não sincroniza entre dispositivos.</div></section>
 <section class="agenda-card"><h2>📆 Agenda da família</h2><div class="agenda-item"><strong>JANEIRO • Visita em família</strong><br>Vilson, filho de Tranquilino, e Dalva, sua nora, visitarão Tranquilino e Dona Elisia. Alimentar as galinhas e preparar uma refeição especial para recebê-los.</div><div class="agenda-item"><strong>🚜 Compra do Sr. Tranquilino</strong><br>Carroça para transportar ração, colheita e materiais.</div><div class="agenda-item"><strong>💧 Reserva para a seca</strong><br>Poço artesiano com bomba para abastecimento e irrigação na época de seca.</div><div class="evo-actions"><button id="visitPrep">🍲 Preparar visita</button><button id="wellTask">💧 Ver poço e bomba</button></div><div class="evo-note">Visita registrada para janeiro; o dia exato ainda não foi definido.</div></section>
+
+<section class="evo-card" id="kitchenCard"><h2>🍲 Cozinha da Dona Elisia</h2><div class="evo-line"><span>🥣 Café da manhã</span><b>07:00</b></div><div class="evo-line"><span>🍛 Almoço</span><b>12:00</b></div><div class="evo-line"><span>🍽️ Janta</span><b>19:00</b></div><div class="agenda-item" id="mealStatus">Dona Elisia está organizando os ingredientes da roça.</div><div class="agenda-item" id="pantryStatus">🌽 Milho • 🥔 Batata • 🌿 Mandioca • 🍌 Banana-da-terra • feijão • verduras</div><div class="evo-note">As refeições são preparadas automaticamente nos horários do sítio, usando os alimentos disponíveis.</div></section>
 </aside></main>
 <footer>Jogo educativo de fazenda • mapa ilustrado • progresso salvo no navegador</footer>
 <script>
@@ -212,5 +214,36 @@ const busDrawPrevious=draw;
 draw=function(){busDrawPrevious();const minuteOfDay=gameMinutes%(24*60);if(minuteOfDay>=480&&minuteOfDay<495){const progress=(minuteOfDay-480)/15,bx=25+progress*900,by=355;ctx.save();rounded(bx-34,by-22,68,34,7,'#e6c33e','#5b4a17');rounded(bx-25,by-16,17,12,2,'#9bd5e8','#4b6871');rounded(bx-4,by-16,17,12,2,'#9bd5e8','#4b6871');ctx.fillStyle='#252525';ctx.beginPath();ctx.arc(bx-20,by+14,7,0,Math.PI*2);ctx.arc(bx+20,by+14,7,0,Math.PI*2);ctx.fill();text('ÔNIBUS',bx,by+3,9,'#2b2715');ctx.restore();}};
 const updateEvoBusOld=updateEvo;
 updateEvo=function(){updateEvoBusOld();draw();};
+</script>
+
+<script>
+// Interação com os personagens: tocar em Tranquilino ou Dona Elisia recolhe/mostra a lista de tarefas.
+(()=>{
+ const taskPanel=document.querySelector('.tasksPanel');let tasksHidden=false;
+ canvas.addEventListener('click',e=>{const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;
+ const nearTranquilino=Math.hypot(x-player.x,y-(player.y-18))<42;
+ const nearElisia=Math.hypot(x-470,y-440)<42;
+ if(nearTranquilino||nearElisia){tasksHidden=!tasksHidden;taskPanel.style.display=tasksHidden?'none':'';say(tasksHidden?(nearElisia?'Dona Elisia: vou cuidar da cozinha. As tarefas ficaram recolhidas.':'Tranquilino: vamos trabalhar! As tarefas ficaram recolhidas.'):'A lista de tarefas está aberta novamente.');}
+ });
+})();
+// Despensa e refeições diárias da Dona Elisia, com aviso falado quando ficam prontas.
+const pantry={milho:8,batata:8,mandioca:8,banana:daTerraFix(),feijao:8,verduras:8,ovos:8,leite:8};
+function daTerraFix(){return 8;}
+let mealsDone={};
+const mealPlan=[
+ {hour:7,minute:0,name:'café da manhã',recipe:'banana-da-terra, mandioca, ovos e leite',items:{banana:1,mandioca:1,ovos:1,leite:1}},
+ {hour:12,minute:0,name:'almoço',recipe:'milho, batata, mandioca, feijão e verduras',items:{milho:1,batata:1,mandioca:1,feijao:1,verduras:1}},
+ {hour:19,minute:0,name:'janta',recipe:'milho, mandioca, batata e verduras da roça',items:{milho:1,mandioca:1,batata:1,verduras:1}}
+];
+function updateKitchen(){const p=document.getElementById('pantryStatus');if(p)p.textContent='Despensa: '+Object.entries(pantry).map(([k,v])=>k+' '+v).join(' • ');}
+function prepareMeal(meal){const key=gameDay+'-'+meal.name;if(mealsDone[key])return;const missing=Object.entries(meal.items).filter(([k,v])=>(pantry[k]||0)<v);
+ if(missing.length){say('Dona Elisia: faltam ingredientes para preparar '+meal.name+': '+missing.map(([k])=>k).join(', ')+'. Vou precisar colher mais na roça.');return;}
+ Object.entries(meal.items).forEach(([k,v])=>pantry[k]-=v);mealsDone[key]=true;updateKitchen();const status=document.getElementById('mealStatus');if(status)status.textContent='✅ '+meal.name.toUpperCase()+' pronto! Dona Elisia preparou: '+meal.recipe+'.';say('Atenção, família! O '+meal.name+' está pronto! Dona Elisia preparou '+meal.recipe+'.');
+}
+function checkMealTime(){const h=Math.floor(gameMinutes/60)%24,m=gameMinutes%60;mealPlan.forEach(meal=>{if(h===meal.hour&&m===meal.minute)prepareMeal(meal);});}
+const kitchenInterval=setInterval(checkMealTime,3000);
+// A colheita renova a despensa com alimentos plantados na roça.
+const plantTask=tasks.find(t=>t.id==='plant');if(plantTask){const oldPlantRun=plantTask.run;plantTask.run=function(){oldPlantRun();['milho','batata','mandioca','banana','feijao','verduras'].forEach(k=>pantry[k]+=2);updateKitchen();say('A roça foi colhida! Dona Elisia guardou milho, batata, mandioca, banana-da-terra, feijão e verduras na despensa.');};}
+updateKitchen();
 </script>
 </body></html>
