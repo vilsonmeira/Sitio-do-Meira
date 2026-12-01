@@ -481,6 +481,105 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   scene.add(new THREE.HemisphereLight('#eaf6ff','#5d7446',2));
   const sun=new THREE.DirectionalLight('#fff0d0',2.6);sun.position.set(-35,65,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;scene.add(sun);
   const land=new THREE.Mesh(new THREE.PlaneGeometry(180,130),grass);land.rotation.x=-Math.PI/2;land.position.y=-.08;land.receiveShadow=true;scene.add(land);
+
+  // --- Visual upgrade: richer crop rows and tiled 3D roofs ---
+  function improvedRoof(parent,x,z,w,d,wallHeight,roofMaterial){
+    const g=new THREE.Group();g.position.set(x,wallHeight,z);
+    const slope=.62, half=w/2, rise=Math.tan(slope)*half;
+    // Two pitched roof planes, ridge along the length of the building.
+    const planeGeo=new THREE.PlaneGeometry(half+0.35,d+1.0);
+    const left=new THREE.Mesh(planeGeo,roofMaterial),right=new THREE.Mesh(planeGeo,roofMaterial);
+    left.rotation.y=Math.PI/2;left.rotation.x=-slope;
+    right.rotation.y=Math.PI/2;right.rotation.x=slope;
+    left.position.set(-half/2,rise/2,0);right.position.set(half/2,rise/2,0);
+    left.castShadow=right.castShadow=true;left.receiveShadow=right.receiveShadow=true;
+    g.add(left,right);
+    // Ridge beam and fascia trim.
+    const ridge=box(g,0,rise+.12,0,.24,.22,d+1.25,mat('#6b3928'));
+    for(const zSide of [-1,1]){
+      box(g,0,.08,zSide*(d/2+.45),w+.65,.18,.2,mat('#75452e'));
+    }
+    // Raised clay tile courses on each slope; individual tiles create a visible pattern.
+    const tileMat=roofMaterial;
+    for(let side of [-1,1]){
+      for(let row=0;row<7;row++){
+        const u=(row+1)/7;
+        const y=u*rise+.15;
+        const xSide=side*(half*(1-u*.82));
+        const tileRow=box(g,xSide,y,0,half/7+.18,.07,d+.72,tileMat);
+        tileRow.rotation.z=side*slope;
+      }
+      for(let col=0;col<Math.ceil(d/1.25);col++){
+        const zz=-d/2+col*1.25+.55;
+        for(let row=0;row<6;row++){
+          const u=(row+.5)/6;
+          const xx=side*(half*(1-u*.88));
+          const yy=u*rise+.2;
+          const tile=box(g,xx,yy,zz,half/6+.08,.065,1.12,mat(side<0?'#a64f37':'#b65b3e'));
+          tile.rotation.z=side*slope;
+        }
+      }
+    }
+    // Gable end triangles with timber detail.
+    const gableShape=new THREE.Shape();gableShape.moveTo(-half,0);gableShape.lineTo(half,0);gableShape.lineTo(0,rise);gableShape.closePath();
+    const gableGeo=new THREE.ShapeGeometry(gableShape);
+    const gable=new THREE.Mesh(gableGeo,mat('#d8b985'));gable.position.set(0,0,d/2+.04);gable.castShadow=true;g.add(gable);
+    box(g,0,rise/2,d/2+.08,.14,.14,.14,mat('#75452e'));
+    parent.add(g);return g;
+  }
+  // Rebuild crop rows as layered crops: soil furrows, stems, leaves, cobs and crop labels.
+  function upgradedCropField(){
+    const field=new THREE.Group();field.position.set(28,0,-35);
+    const soil=mat('#76553a'),leafA=mat('#4d963c'),leafB=mat('#72ad48'),corn=mat('#e8c45b');
+    box(field,15,.02,10,36,.08,27,soil);
+    for(let row=0;row<7;row++){
+      const z=row*3.3;
+      box(field,15,.08,z,34,.12,.32,mat('#9b7549'));
+      for(let i=0;i<15;i++){
+        const x=i*2.25;
+        const stem=box(field,x,.9,z,.12,1.7,.12,leafA);
+        stem.rotation.z=(i%2?.04:-.04);
+        for(let k=0;k<4;k++){
+          const leaf=new THREE.Mesh(new THREE.ConeGeometry(.18,1.25,5),k%2?leafA:leafB);
+          leaf.position.set(x+(k%2?.35:-.35),.65+k*.28,z+(k<2?.18:-.18));
+          leaf.rotation.z=(k%2?-.7:.7);leaf.rotation.x=(k<2?.35:-.35);
+          leaf.castShadow=true;field.add(leaf);
+        }
+        // Visible corn ears and tassels on selected mature plants.
+        if((i+row)%3===0){
+          const ear=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,4,7),corn);
+          ear.position.set(x+.28,1.05,z+.25);ear.rotation.z=-.55;ear.castShadow=true;field.add(ear);
+        }
+        const tassel=new THREE.Mesh(new THREE.ConeGeometry(.22,.5,6),mat('#c8a64b'));
+        tassel.position.set(x,1.95,z);tassel.castShadow=true;field.add(tassel);
+      }
+    }
+    // Irrigation line and sprinkler heads.
+    const pipe=box(field,15,.24,23,35,.16,.16,mat('#4b9fb7'));
+    for(let i=0;i<7;i++){
+      const sprinkler=new THREE.Mesh(new THREE.CylinderGeometry(.06,.1,.5,8),mat('#b9dce2'));
+      sprinkler.position.set(i*5,.42,23);field.add(sprinkler);
+    }
+    const sign=box(field,15,1.25,-4,5.5,2.5,.25,wood,'Plantação de milho — fileiras com espigas e irrigação');
+    scene.add(field);
+  }
+  // Replace the earlier simplified roof/building and crop details after initial scene setup.
+  const originalBuilding=building;
+  building=function(x,z,w,d,h,wall,title,roofColor=roof){
+    box(scene,x,h/2,z,w,h,d,mat(wall),title);
+    improvedRoof(scene,x,z,w,d,h,mat(roofColor));
+    box(scene,x,h*.45,z+d/2+.03,w*.18,h*.7,.08,mat('#65452e'));
+    return null;
+  };
+  // The existing simple crop meshes are hidden under a more detailed field.
+  upgradedCropField();
+  // Extra roof surfaces for the house, guest rooms, barn and chicken coop.
+  // Their old roof prisms remain as decorative structure; these new tile roofs sit above them.
+  improvedRoof(scene,-20,-13,17,12,6,mat('#a84f37'));
+  improvedRoof(scene,-39,-13,10,9,4.5,mat('#b65b3e'));
+  improvedRoof(scene,17,-13,15,11,5,mat('#98472f'));
+  improvedRoof(scene,53,-9,12,9,1,mat('#b65b3e'));
+
   // Caminhos de terra e estrada rural com faixas.
   const path=box(scene,0,.01,6,100,.04,5,mat('#b99b6b'));const road=box(scene,0,.02,31,180,.08,10,roadMat,'Estrada rural');for(let x=-85;x<90;x+=12)box(scene,x,.075,31,.0+6,.035,.22,mat('#f5e7bd'));
   for(let z=-54;z<57;z+=10){box(scene,-83,.02,z,2,.03,2,mat('#b6a17a'));box(scene,83,.02,z,2,.03,2,mat('#b6a17a'))}
